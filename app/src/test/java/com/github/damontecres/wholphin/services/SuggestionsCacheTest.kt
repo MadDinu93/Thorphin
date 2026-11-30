@@ -1,15 +1,15 @@
 package com.github.damontecres.wholphin.services
 
 import android.content.Context
-import com.mayakapps.kache.ObjectKache
+import com.github.damontecres.wholphin.util.MemoryCache
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.UUID
@@ -29,11 +29,11 @@ class SuggestionsCacheTest {
         return SuggestionsCache(mockContext)
     }
 
-    private fun memoryCacheOf(cache: SuggestionsCache): ObjectKache<String, CachedSuggestions> {
+    private fun memoryCacheOf(cache: SuggestionsCache): MemoryCache<String, CachedSuggestions> {
         val field = SuggestionsCache::class.java.getDeclaredField("memoryCache")
         field.isAccessible = true
         @Suppress("UNCHECKED_CAST")
-        return field.get(cache) as ObjectKache<String, CachedSuggestions>
+        return field.get(cache) as MemoryCache<String, CachedSuggestions>
     }
 
     @Test
@@ -62,13 +62,13 @@ class SuggestionsCacheTest {
             // Create a fresh instance which won't have the memory entry
             val cache2 = testCacheWithTempDir()
             // memoryCache should be empty
-            assertTrue(memoryCacheOf(cache2).isEmpty())
+            assertEquals(0, memoryCacheOf(cache2).size)
 
             val loaded = cache2.get(userId, libId, BaseItemKind.MOVIE)
             assertNotNull(loaded)
             assertEquals(0, loaded!!.ids.size)
             // After read, memory cache should contain the entry
-            assertTrue(memoryCacheOf(cache2).isNotEmpty())
+            assertEquals(1, memoryCacheOf(cache2).size)
         }
 
     // LRU behavior is not enforced in production; keep tests focused on public behavior.
@@ -79,7 +79,7 @@ class SuggestionsCacheTest {
             val userId = UUID.randomUUID()
 
             // Insert MAX + 2 entries and ensure size never exceeds limit
-            val limit = 8 // keep in sync with implementation
+            val limit = 64 // keep in sync with implementation
             val libIds = mutableListOf<UUID>()
             for (i in 0 until (limit + 2)) {
                 val libId = UUID.randomUUID()
@@ -92,7 +92,7 @@ class SuggestionsCacheTest {
             assertTrue(mem.size <= limit)
             // The oldest (first inserted) should be evicted from memory cache
             val firstKey = "${userId}_${libIds.first()}_${BaseItemKind.MOVIE.serialName}"
-            assertFalse(mem.containsKey(firstKey))
+            assertNull(mem.get(firstKey))
         }
 
     // Library isolation tests - verify different parentIds/itemKinds don't mix
@@ -195,7 +195,7 @@ class SuggestionsCacheTest {
 
             // Read with fresh cache instance (empty memory cache, reads from disk)
             val cache2 = testCacheWithTempDir()
-            assertTrue(memoryCacheOf(cache2).isEmpty())
+            assertEquals(0, memoryCacheOf(cache2).size)
 
             val loaded1 = cache2.get(userId, lib1, BaseItemKind.MOVIE)
             val loaded2 = cache2.get(userId, lib2, BaseItemKind.SERIES)

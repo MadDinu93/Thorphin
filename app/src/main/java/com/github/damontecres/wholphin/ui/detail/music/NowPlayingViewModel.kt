@@ -29,14 +29,13 @@ import com.github.damontecres.wholphin.ui.main.settings.MoveDirection
 import com.github.damontecres.wholphin.ui.onMain
 import com.github.damontecres.wholphin.ui.playback.ControllerViewState
 import com.github.damontecres.wholphin.util.GetItemsRequestHandler
+import com.github.damontecres.wholphin.util.MemoryCache
 import com.github.damontecres.wholphin.util.WholphinDispatchers
-import com.mayakapps.kache.InMemoryKache
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -47,6 +46,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.lyricsApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
@@ -96,10 +96,7 @@ class NowPlayingViewModel
 
         val viz = MutableStateFlow<IntArray>(IntArray(0))
 
-        private val lyricCache =
-            InMemoryKache<UUID, LyricDto>(20) {
-                creationScope = CoroutineScope(WholphinDispatchers.IO)
-            }
+        private val lyricCache = MemoryCache<UUID, LyricDto>(20)
 
         init {
             state.update {
@@ -190,7 +187,7 @@ class NowPlayingViewModel
                     lyricCache.getOrPut(audio.id) {
                         // TODO remote lyrics?
                         try {
-                            api.lyricsApi.getLyrics(audio.id).content
+                            withContext(WholphinDispatchers.IO) { api.lyricsApi.getLyrics(audio.id).content }
                         } catch (ex: CancellationException) {
                             throw ex
                         } catch (ex: Exception) {

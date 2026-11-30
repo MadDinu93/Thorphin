@@ -4,13 +4,12 @@ package com.github.damontecres.wholphin.services
 
 import android.content.Context
 import com.github.damontecres.wholphin.ui.toServerString
+import com.github.damontecres.wholphin.util.MemoryCache
 import com.github.damontecres.wholphin.util.WholphinDispatchers
-import com.mayakapps.kache.InMemoryKache
-import com.mayakapps.kache.ObjectKache
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
@@ -41,10 +40,8 @@ class SuggestionsCache
         private val json = Json { ignoreUnknownKeys = true }
         private val mutex = Mutex()
 
-        private val memoryCache =
-            InMemoryKache<String, CachedSuggestions>(maxSize = 8) {
-                creationScope = CoroutineScope(WholphinDispatchers.IO)
-            }
+        // One entry per library, an entry is a handful of ids
+        private val memoryCache = MemoryCache<String, CachedSuggestions>(maxSize = 64)
 
         private fun cacheKey(
             userId: UUID,
@@ -60,19 +57,21 @@ class SuggestionsCache
         ): CachedSuggestions? {
             val key = cacheKey(userId, libraryId, itemKind)
             return memoryCache.getOrPut(key) {
-                mutex.withLock {
-                    try {
-                        val cacheFile = File(cacheDir, "$key.json")
-                        if (!cacheFile.exists()) {
-                            return@withLock null
-                        }
+                withContext(WholphinDispatchers.IO) {
+                    mutex.withLock {
+                        try {
+                            val cacheFile = File(cacheDir, "$key.json")
+                            if (!cacheFile.exists()) {
+                                return@withLock null
+                            }
 
-                        cacheFile.inputStream().use {
-                            json.decodeFromStream<CachedSuggestions>(it)
+                            cacheFile.inputStream().use {
+                                json.decodeFromStream<CachedSuggestions>(it)
+                            }
+                        } catch (ex: Exception) {
+                            Timber.e(ex, "Exception reading from disk cache")
+                            null
                         }
-                    } catch (ex: Exception) {
-                        Timber.e(ex, "Exception reading from disk cache")
-                        null
                     }
                 }
             }
@@ -100,9 +99,3 @@ class SuggestionsCache
             }
         }
     }
-
-fun ObjectKache<*, *>.isEmpty(): Boolean = this.size == 0L
-
-fun ObjectKache<*, *>.isNotEmpty(): Boolean = !isEmpty()
-
-suspend fun <T : Any> ObjectKache<T, *>.containsKey(key: T): Boolean = get(key) != null

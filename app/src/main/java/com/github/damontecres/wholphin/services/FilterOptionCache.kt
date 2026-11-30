@@ -24,13 +24,13 @@ import com.github.damontecres.wholphin.data.filter.PlayedFilter
 import com.github.damontecres.wholphin.data.filter.StudioFilter
 import com.github.damontecres.wholphin.data.filter.VideoTypeFilter
 import com.github.damontecres.wholphin.data.filter.YearFilter
-import com.github.damontecres.wholphin.services.hilt.IoCoroutineScope
 import com.github.damontecres.wholphin.ui.showToast
-import com.mayakapps.kache.InMemoryKache
+import com.github.damontecres.wholphin.util.MemoryCache
+import com.github.damontecres.wholphin.util.WholphinDispatchers
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.filterApi
 import org.jellyfin.sdk.api.client.extensions.genresApi
@@ -55,16 +55,11 @@ class FilterOptionCache
     @Inject
     constructor(
         @param:ApplicationContext private val context: Context,
-        @param:IoCoroutineScope private val ioCoroutineScope: CoroutineScope,
         private val api: ApiClient,
         private val serverRepository: ServerRepository,
         private val seerrService: SeerrService,
     ) {
-        private val cache =
-            InMemoryKache<FilterOptionCacheKey, List<FilterValueOption>>(16) {
-                creationScope = ioCoroutineScope
-                expireAfterWriteDuration = 1.hours
-            }
+        private val cache = MemoryCache<FilterOptionCacheKey, List<FilterValueOption>>(16, expireAfterWrite = 1.hours)
 
         /**
          * Gets the possible values for a filter
@@ -79,7 +74,9 @@ class FilterOptionCache
             return try {
                 cache
                     .getOrPut(cacheKey) { (userId, parentId, filterOption) ->
-                        getFilterOptionValues(userId, parentId, filterOption)
+                        withContext(WholphinDispatchers.IO) {
+                            getFilterOptionValues(userId, parentId, filterOption)
+                        }
                     }.orEmpty()
             } catch (ex: CancellationException) {
                 throw ex

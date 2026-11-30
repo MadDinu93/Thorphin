@@ -34,8 +34,8 @@ import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.util.DataLoadingState
 import com.github.damontecres.wholphin.util.GetGenresRequestHandler
 import com.github.damontecres.wholphin.util.GetItemsRequestHandler
+import com.github.damontecres.wholphin.util.MemoryCache
 import com.github.damontecres.wholphin.util.WholphinDispatchers
-import com.mayakapps.kache.InMemoryKache
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -174,9 +174,7 @@ data class GenreCacheKey(
 )
 
 private val genreCache by lazy {
-    InMemoryKache<GenreCacheKey, Map<UUID, String?>>(8) {
-        expireAfterWriteDuration = 2.hours
-    }
+    MemoryCache<GenreCacheKey, Map<UUID, String?>>(8, expireAfterWrite = 2.hours)
 }
 
 /**
@@ -195,7 +193,7 @@ suspend fun getGenreImageMap(
 ): Map<UUID, String?> {
     val key = GenreCacheKey(userId, parentId)
     if (useCache) {
-        genreCache.getIfAvailable(key)?.let {
+        genreCache.get(key)?.let {
             Timber.v("Got cached entry")
             return it
         }
