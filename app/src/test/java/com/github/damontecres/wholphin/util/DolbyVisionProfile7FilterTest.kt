@@ -14,7 +14,7 @@ import java.nio.ByteBuffer
 class DolbyVisionProfile7FilterTest {
     @Test
     fun dropsTheEnhancementLayerAndRewritesTheRpu() {
-        val filter = filterWith(FakeRewriter(profile = 7))
+        val filter = filterWith(FakeRewriter())
         val target = directBuffer(annexB(VPS, VCL, EL, EL, RPU))
 
         val size = filter.filter(target, 0, target.capacity())
@@ -26,7 +26,7 @@ class DolbyVisionProfile7FilterTest {
     fun convertsAnRpuWhichArrivedWithoutAnEnhancementLayer() {
         // A dual layer remux whose enhancement layer lives in Matroska block additions, which the
         // extractor discards: the RPU still needs its rewrite for the profile 8 decoder
-        val filter = filterWith(FakeRewriter(profile = 7))
+        val filter = filterWith(FakeRewriter())
         val target = directBuffer(annexB(VCL, RPU))
 
         val size = filter.filter(target, 0, target.capacity())
@@ -36,7 +36,7 @@ class DolbyVisionProfile7FilterTest {
 
     @Test
     fun worksFromAnOffsetAndLeavesTheBytesAroundTheAccessUnitAlone() {
-        val filter = filterWith(FakeRewriter(profile = 7))
+        val filter = filterWith(FakeRewriter())
         val accessUnit = annexB(VCL, EL, RPU)
         val prefix = byteArrayOf(0x7A, 0x7B)
         val suffix = byteArrayOf(0x7C)
@@ -51,7 +51,7 @@ class DolbyVisionProfile7FilterTest {
 
     @Test
     fun doesNotMoveThePositionOrLimitOfTheBuffer() {
-        val filter = filterWith(FakeRewriter(profile = 7))
+        val filter = filterWith(FakeRewriter())
         val target = directBuffer(annexB(VCL, EL, RPU))
         target.position(3)
         target.limit(target.capacity() - 1)
@@ -64,7 +64,7 @@ class DolbyVisionProfile7FilterTest {
 
     @Test
     fun leavesAnAccessUnitWithoutAnRpuAlone() {
-        val rewriter = FakeRewriter(profile = 7)
+        val rewriter = FakeRewriter()
         val filter = filterWith(rewriter)
         val accessUnit = annexB(VPS, VCL, EL)
         val target = directBuffer(accessUnit)
@@ -78,9 +78,9 @@ class DolbyVisionProfile7FilterTest {
 
     @Test
     fun leavesAnRpuOfAnotherProfileAlone() {
-        val rewriter = FakeRewriter(profile = 8)
+        val rewriter = FakeRewriter()
         val filter = filterWith(rewriter)
-        val accessUnit = annexB(VCL, RPU)
+        val accessUnit = annexB(VCL, PROFILE_8_RPU)
         val target = directBuffer(accessUnit)
 
         val size = filter.filter(target, 0, target.capacity())
@@ -91,8 +91,23 @@ class DolbyVisionProfile7FilterTest {
     }
 
     @Test
+    fun leavesAProfile5StreamAloneAfterAProfile7One() {
+        // The player and its decoder are reused for the next video, libdovi would convert profile 5 too
+        val rewriter = FakeRewriter()
+        val filter = filterWith(rewriter)
+        filter.filter(directBuffer(annexB(VCL, EL, RPU)), 0, annexB(VCL, EL, RPU).size)
+        val accessUnit = annexB(VCL, PROFILE_5_RPU)
+        val target = directBuffer(accessUnit)
+
+        val size = filter.filter(target, 0, target.capacity())
+
+        assertEquals(accessUnit.toList(), target.bytes(0, size))
+        assertEquals(1, rewriter.conversions)
+    }
+
+    @Test
     fun leavesAnAccessUnitAloneWhenTheRewriteThrows() {
-        val filter = filterWith(FakeRewriter(profile = 7, throws = true))
+        val filter = filterWith(FakeRewriter(throws = true))
         val accessUnit = annexB(VCL, EL, RPU)
         val target = directBuffer(accessUnit)
 
@@ -105,7 +120,7 @@ class DolbyVisionProfile7FilterTest {
     @Test
     fun leavesAnAccessUnitAloneWhenTheRewriteWouldNotFit() {
         // No enhancement layer to make room, and an RPU which comes out longer than it went in
-        val filter = filterWith(FakeRewriter(profile = 7, converted = RPU + ByteArray(16) { 0x55 }))
+        val filter = filterWith(FakeRewriter(converted = RPU + ByteArray(16) { 0x55 }))
         val accessUnit = annexB(VCL, RPU)
         val target = directBuffer(accessUnit)
 
@@ -118,7 +133,7 @@ class DolbyVisionProfile7FilterTest {
     @Test
     fun takesALongerRpuWhenTheEnhancementLayerMadeRoomForIt() {
         val longerRpu = RPU + byteArrayOf(0x55, 0x56)
-        val filter = filterWith(FakeRewriter(profile = 7, converted = longerRpu))
+        val filter = filterWith(FakeRewriter(converted = longerRpu))
         val target = directBuffer(annexB(VCL, EL, RPU))
 
         val size = filter.filter(target, 0, target.capacity())
@@ -128,7 +143,7 @@ class DolbyVisionProfile7FilterTest {
 
     @Test
     fun leavesAnAccessUnitAloneWhenTheRewriteReportsNonsense() {
-        val filter = filterWith(FakeRewriter(profile = 7, reportedSize = -1))
+        val filter = filterWith(FakeRewriter(reportedSize = -1))
         val accessUnit = annexB(VCL, EL, RPU)
         val target = directBuffer(accessUnit)
 
@@ -140,7 +155,7 @@ class DolbyVisionProfile7FilterTest {
 
     @Test
     fun leavesDataWhichIsNotAnnexBAlone() {
-        val rewriter = FakeRewriter(profile = 7)
+        val rewriter = FakeRewriter()
         val filter = filterWith(rewriter)
         val data = byteArrayOf(0x12, 0x34, 0x56, 0x78, 0x00, 0x00, 0x01, 0x7C)
         val target = directBuffer(data)
@@ -154,7 +169,7 @@ class DolbyVisionProfile7FilterTest {
 
     @Test
     fun walksThreeByteStartCodesToo() {
-        val filter = filterWith(FakeRewriter(profile = 7))
+        val filter = filterWith(FakeRewriter())
         val accessUnit = SHORT_START_CODE + VCL + SHORT_START_CODE + EL + SHORT_START_CODE + RPU
         val target = directBuffer(accessUnit)
 
@@ -185,7 +200,7 @@ class DolbyVisionProfile7FilterTest {
 
     @Test
     fun handsTheRewriterTheAccessUnitWithoutTheEnhancementLayer() {
-        val rewriter = FakeRewriter(profile = 7)
+        val rewriter = FakeRewriter()
         val filter = filterWith(rewriter)
         val target = directBuffer(annexB(VPS, VCL, EL, RPU, EL))
 
@@ -199,7 +214,6 @@ class DolbyVisionProfile7FilterTest {
      * Annex B start codes, and swaps its payload for [converted], moving whatever follows.
      */
     private class FakeRewriter(
-        private val profile: Int,
         private val converted: ByteArray = CONVERTED_RPU,
         private val throws: Boolean = false,
         private val reportedSize: Int? = null,
@@ -207,18 +221,11 @@ class DolbyVisionProfile7FilterTest {
         var conversions = 0
         var lastFrame: List<Byte> = emptyList()
 
-        override fun profileOf(
-            frame: ByteBuffer,
-            size: Int,
-        ): Int {
-            assertFalse("libdovi reads the buffer's address, so the frame has to be direct", frame.hasArray())
-            return profile
-        }
-
         override fun convertToProfile8(
             frame: ByteBuffer,
             size: Int,
         ): Int {
+            assertFalse("libdovi reads the buffer's address, so the frame has to be direct", frame.hasArray())
             conversions++
             lastFrame = frame.bytes(0, size)
             if (throws) {
@@ -271,7 +278,9 @@ class DolbyVisionProfile7FilterTest {
         private val VPS = nal(32, 0x0C, 0x01, 0x7F)
         private val VCL = nal(1, 0x11, 0x22, 0x33, 0x44)
         private val EL = nal(63, 0x0E, 0x0E, 0x0E, 0x0E, 0x0E, 0x0E)
-        private val RPU = nal(62, 0x19, 0x07, 0x07, 0x07)
+        private val RPU = nal(62) + RpuSamples.PROFILE_7_FEL
+        private val PROFILE_8_RPU = nal(62) + RpuSamples.PROFILE_8
+        private val PROFILE_5_RPU = nal(62) + RpuSamples.PROFILE_5
         private val CONVERTED_RPU = nal(62, 0x19, 0x08, 0x08)
 
         private fun annexB(vararg nals: ByteArray): ByteArray = nals.fold(byteArrayOf()) { acc, nal -> acc + START_CODE + nal }

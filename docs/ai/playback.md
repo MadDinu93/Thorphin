@@ -48,16 +48,29 @@ Changing how the playback request is built requires keeping step 1's request ide
 
 ## Dolby Vision profile 7 → 8.1 *(fork)*
 
-For devices with a DV decoder that does not list profile 7 (e.g. MediaTek TVs). Two halves that must agree, both
-gated by `DolbyVisionProfile7Conversion.isWanted(experimental prefs, MediaCodecCapabilitiesTest)` in
-`W/util/DolbyVisionProfile7Conversion.kt`:
+`DolbyVisionProfile7Conversion` (`W/util/`) decides per device, through `DeviceProfileService.dolbyVisionProfile7Handling`:
 
-| Half | File | Effect |
+| `Profile7Support` | When | `Profile7Handling` |
 |---|---|---|
-| Extractor | `W/util/DolbyVisionProfile7ExtractorsFactory.kt` | Rewrites `Format.codecs` `dvhe.07.xx` → `dvhe.08.xx` so media3 picks the DV decoder. Applied outermost in `PlayerFactory` (also wraps libass's MKV extractor). Skips DRM tracks |
-| Bitstream | `W/util/DolbyVisionProfile7Filter.kt` | In `BitstreamFilteringCodecAdapterFactory`, drops NAL type 63 (EL) and rewrites the RPU (type 62) via libdovi (`LibDoviRpuRewriter`, from `exoplayerhdrutils`). Runs before `Hdr10PlusMaskingFilter` |
-| Device profile | `DeviceProfileService` | Adds DV profile 7 range types so the server direct-plays instead of transcoding |
+| `NATIVE` | decoder lists profile 7 | `UNTOUCHED`, setting greyed out |
+| `CONVERTIBLE` | lists profile 8, not 7 | `CONVERT` with the setting on (default), else `UNTOUCHED` (the server transcodes) |
+| `UNCONFIRMED` | Dolby Vision decoder listing neither (some MediaTek TVs list only 5) | `BASE_LAYER`; `CONVERT` with "Convert Profile 7 even if unconfirmed" |
+| `NO_DOLBY_VISION` | no decoder, or the display lacks Dolby Vision (media3's own rule) | `BASE_LAYER`, setting greyed out |
 
-Setting: `ExperimentalPreferences.convert_dolby_vision_profile_7`. New installs get both it and
-`ExperimentalPreferences.enabled` set to true in `AppPreferencesSerializer` (the conversion is gated by `enabled`). ExoPlayer only — MPV is unaffected. Tests: `app/src/test/.../util/DolbyVisionProfile7*Test.kt`.
-Failure mode: an access unit libdovi refuses passes through untouched; `LinkageError` on ABIs without the native lib.
+`BASE_LAYER` needs an HDR10 HEVC decoder, otherwise it is `UNTOUCHED`. Whatever is not `UNTOUCHED` is applied in:
+
+| Part | File | Effect |
+|---|---|---|
+| Extractor | `DolbyVisionProfile7ExtractorsFactory.kt` | `Format.codecs` `dvhe.07.xx` → `dvhe.08.xx`, so media3 picks the DV decoder, or an HEVC one if there is none for profile 8. Outermost in `PlayerFactory` (also wraps libass's MKV extractor). Skips DRM tracks |
+| DV decoder | `DolbyVisionProfile7Filter.kt` | `CONVERT` only: drops NAL type 63 (EL) and rewrites the RPU (type 62) via libdovi. Runs before `Hdr10PlusMaskingFilter` |
+| HEVC decoder | `DolbyVisionBaseLayerFilter.kt` | Drops EL and RPU of dual layer access units; some HEVC decoders show a black picture otherwise |
+| Decoder order | `DolbyVisionFirstVideoRenderer.kt` | Only for a forced conversion: media3 would prefer the HEVC decoder |
+| Device profile | `DeviceProfileService` | Adds the profile 7 range types so the server direct-plays |
+
+- The RPU profile is checked on **every** access unit (`DolbyVisionRpuHeader.kt`): the filter outlives a video, and
+  libdovi's mode 2 also "converts" profile 5, with completely wrong colors. Do not use libdovi's `getFrameInfo` for it:
+  the packaged version loops forever on an RPU it cannot parse.
+- Settings: `ExperimentalPreferences.convert_dolby_vision_profile_7` and `force_convert_dolby_vision_profile_7`, both
+  gated by `ExperimentalPreferences.enabled`. Reasons for the greyed out state: `PreferenceAvailability.kt`.
+- ExoPlayer only, MPV is unaffected. Tests: `app/src/test/.../util/DolbyVision*Test.kt`; nothing covers real decoders.
+- Failure mode: an access unit libdovi refuses passes through untouched; `LinkageError` on ABIs without the native lib.

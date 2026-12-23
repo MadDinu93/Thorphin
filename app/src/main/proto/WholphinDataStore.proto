@@ -334,6 +334,9 @@ message ExperimentalPreferences {
   bool prefer_dolby_vision_over_hdr10_plus = 5;
   bool convert_dolby_vision_profile_7 = 6;
   bool direct_play_invalid_dolby_vision = 7;
+
+  // Thorphin's own fields start at 100, so upstream can keep counting
+  bool force_convert_dolby_vision_profile_7 = 100;
 }
 
 message AppPreferences {

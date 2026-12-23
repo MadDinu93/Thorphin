@@ -55,14 +55,11 @@ import coil3.imageLoader
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.preferences.AppPreference
 import com.github.damontecres.wholphin.preferences.AppPreferences
-import com.github.damontecres.wholphin.preferences.HomeScreenStyle
-import com.github.damontecres.wholphin.ui.theme.isAlternative
-import com.github.damontecres.wholphin.ui.theme.LiquidColors
-import com.github.damontecres.wholphin.ui.theme.LocalHomeScreenStyle
 import com.github.damontecres.wholphin.preferences.AppSwitchPreference
 import com.github.damontecres.wholphin.preferences.ExoPlayerPreferences
 import com.github.damontecres.wholphin.preferences.ExperimentalPreference
 import com.github.damontecres.wholphin.preferences.HdrFormatPreferences
+import com.github.damontecres.wholphin.preferences.HomeScreenStyle
 import com.github.damontecres.wholphin.preferences.MpvPreferences
 import com.github.damontecres.wholphin.preferences.PlayerBackend
 import com.github.damontecres.wholphin.preferences.ScreensaverPreference
@@ -87,6 +84,7 @@ import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.playOnClickSound
 import com.github.damontecres.wholphin.ui.playSoundOnFocus
 import com.github.damontecres.wholphin.ui.preferences.subtitle.SubtitleSettings
+import com.github.damontecres.wholphin.ui.preferences.user.UserProfilePreferencesContent
 import com.github.damontecres.wholphin.ui.serverSupportedMessage
 import com.github.damontecres.wholphin.ui.setup.ReleaseNotes
 import com.github.damontecres.wholphin.ui.setup.UpdateViewModel
@@ -94,6 +92,9 @@ import com.github.damontecres.wholphin.ui.setup.seerr.SeerrDialog
 import com.github.damontecres.wholphin.ui.setup.seerr.SeerrDialogMode
 import com.github.damontecres.wholphin.ui.setup.seerr.SwitchSeerrViewModel
 import com.github.damontecres.wholphin.ui.showToast
+import com.github.damontecres.wholphin.ui.theme.LiquidColors
+import com.github.damontecres.wholphin.ui.theme.LocalHomeScreenStyle
+import com.github.damontecres.wholphin.ui.theme.isAlternative
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.util.DataLoadingState
 import com.github.damontecres.wholphin.util.ExceptionHandler
@@ -101,7 +102,6 @@ import com.github.damontecres.wholphin.util.LoadingState
 import com.github.damontecres.wholphin.util.profile.AvcLevel
 import com.github.damontecres.wholphin.util.profile.HevcLevel
 import kotlinx.coroutines.launch
-import com.github.damontecres.wholphin.ui.preferences.user.UserProfilePreferencesContent
 import timber.log.Timber
 import java.util.Locale
 
@@ -177,13 +177,20 @@ fun PreferencesContent(
     val prefList =
         when (preferenceScreenOption) {
             PreferenceScreenOption.BASIC -> basicPreferences
+
             // Its settings moved into the categories of the main screen
             PreferenceScreenOption.ADVANCED -> basicPreferences
+
             PreferenceScreenOption.EXO_PLAYER -> ExoPlayerPreferences
+
             PreferenceScreenOption.MPV -> MpvPreferences
+
             PreferenceScreenOption.SCREENSAVER -> screensaverPreferences
+
             PreferenceScreenOption.SKIP_SEGMENTS -> SkipSegmentPreferences
+
             PreferenceScreenOption.EXPERIMENTAL -> experimentalPreferences
+
             PreferenceScreenOption.HDR_FORMATS -> HdrFormatPreferences
         }
     val screenTitle =
@@ -438,459 +445,462 @@ fun PreferencesContent(
                         },
                         modifier = Modifier.fillMaxSize(),
                     )
-                } else LazyColumn(
-                    state = state,
-                    horizontalAlignment = Alignment.Start,
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
-                    contentPadding = PaddingValues(bottom = 16.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    groupPreferences.forEachIndexed { prefIndex, pref ->
-                        pref as AppPreference<AppPreferences, Any>
-                        val isFirst = prefIndex == 0
-                        val isLast = prefIndex == groupPreferences.lastIndex
-                        item {
-                            val interactionSource = remember { MutableInteractionSource() }
-                            val focused = interactionSource.collectIsFocusedAsState().value
-                            val focusModifier =
-                                Modifier
-                                    .ifElse(
-                                        groupIndex == focusedIndex.first && prefIndex == focusedIndex.second,
-                                        Modifier.focusRequester(focusRequester),
-                                    ).lazyListWrapScrolling(
-                                        state,
-                                        focused,
-                                        isFirst,
-                                        isLast,
-                                        firstFocusRequester,
-                                        lastFocusRequester,
-                                    )
-                            LaunchedEffect(focused) {
-                                if (focused) {
-                                    focusedIndex = Pair(groupIndex, prefIndex)
-                                    if (movementSounds) playOnClickSound(context)
-                                    onFocus.invoke(groupIndex, prefIndex)
+                } else {
+                    LazyColumn(
+                        state = state,
+                        horizontalAlignment = Alignment.Start,
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
+                        contentPadding = PaddingValues(bottom = 16.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        groupPreferences.forEachIndexed { prefIndex, pref ->
+                            pref as AppPreference<AppPreferences, Any>
+                            val isFirst = prefIndex == 0
+                            val isLast = prefIndex == groupPreferences.lastIndex
+                            item {
+                                val interactionSource = remember { MutableInteractionSource() }
+                                val focused = interactionSource.collectIsFocusedAsState().value
+                                val focusModifier =
+                                    Modifier
+                                        .ifElse(
+                                            groupIndex == focusedIndex.first && prefIndex == focusedIndex.second,
+                                            Modifier.focusRequester(focusRequester),
+                                        ).lazyListWrapScrolling(
+                                            state,
+                                            focused,
+                                            isFirst,
+                                            isLast,
+                                            firstFocusRequester,
+                                            lastFocusRequester,
+                                        )
+                                LaunchedEffect(focused) {
+                                    if (focused) {
+                                        focusedIndex = Pair(groupIndex, prefIndex)
+                                        if (movementSounds) playOnClickSound(context)
+                                        onFocus.invoke(groupIndex, prefIndex)
+                                    }
                                 }
-                            }
-                            when (pref) {
-                                AppPreference.InstalledVersion -> {
-                                    ClickPreference(
-                                        title = stringResource(R.string.installed_version),
-                                        onClick = {
-                                            showVersionDialog = true
-                                        },
-                                        onLongClick = {
-                                            viewModel.navigationManager.navigateTo(Destination.Debug)
-                                        },
-                                        summary = installedVersion.toString(),
-                                        interactionSource = interactionSource,
-                                        modifier = focusModifier,
-                                    )
-                                }
-
-                                AppPreference.Update -> {
-                                    ClickPreference(
-                                        title =
-                                            if (release != null && updateAvailable) {
-                                                stringResource(R.string.install_update)
-                                            } else if (!preferences.autoCheckForUpdates && release == null) {
-                                                stringResource(R.string.check_for_updates)
-                                            } else {
-                                                stringResource(R.string.no_update_available)
+                                when (pref) {
+                                    AppPreference.InstalledVersion -> {
+                                        ClickPreference(
+                                            title = stringResource(R.string.installed_version),
+                                            onClick = {
+                                                showVersionDialog = true
                                             },
-                                        onClick = {
-                                            if (movementSounds) playOnClickSound(context)
-                                            if (release != null && updateAvailable) {
-                                                release?.let {
-                                                    viewModel.navigationManager.navigateTo(
-                                                        Destination.UpdateApp,
-                                                    )
-                                                }
-                                            } else {
-                                                updateVM.init()
-                                            }
-                                        },
-                                        onLongClick = {
-                                            if (movementSounds) playOnClickSound(context)
-                                            viewModel.navigationManager.navigateTo(Destination.UpdateApp)
-                                        },
-                                        summary =
-                                            if (updateAvailable) {
-                                                release?.version?.toString()
-                                            } else {
-                                                null
+                                            onLongClick = {
+                                                viewModel.navigationManager.navigateTo(Destination.Debug)
                                             },
-                                        interactionSource = interactionSource,
-                                        modifier = focusModifier,
-                                    )
-                                }
+                                            summary = installedVersion.toString(),
+                                            interactionSource = interactionSource,
+                                            modifier = focusModifier,
+                                        )
+                                    }
 
-                                AppPreference.ClearImageCache -> {
-                                    val summary =
-                                        remember(cacheUsage) {
-                                            cacheUsage.let {
-                                                val diskMB =
-                                                    it.imageDiskUsed / AppPreference.MEGA_BIT
-                                                val memoryUsedMB =
-                                                    it.imageMemoryUsed / AppPreference.MEGA_BIT
-                                                val memoryMaxMB =
-                                                    it.imageMemoryMax / AppPreference.MEGA_BIT
-                                                "Disk: ${diskMB}mb, Memory: ${memoryUsedMB}mb/${memoryMaxMB}mb"
-                                            }
-                                        }
-                                    ClickPreference(
-                                        title = stringResource(pref.title),
-                                        onClick = {
-                                            SingletonImageLoader.get(context).let {
-                                                it.memoryCache?.clear()
-                                                it.diskCache?.clear()
-                                                updateCache = true
-                                            }
-                                        },
-                                        modifier = focusModifier,
-                                        summary = summary,
-                                        onLongClick = {},
-                                        interactionSource = interactionSource,
-                                    )
-                                }
-
-                                AppPreference.UserPinnedNavDrawerItems -> {
-                                    // Thorphin: the side rail of the Alternative UI uses only part of the pins
-                                    val note = preferencePartialNote(pref, preferences)?.let { stringResource(it) }
-                                    NavDrawerPreference(
-                                        title = stringResource(pref.title),
-                                        summary =
-                                            listOfNotNull(pref.summary(context, null), note)
-                                                .joinToString("\n")
-                                                .ifEmpty { null },
-                                        modifier = focusModifier,
-                                        interactionSource = interactionSource,
-                                    )
-                                }
-
-                                AppPreference.SendAppLogs -> {
-                                    ClickPreference(
-                                        title = stringResource(pref.title),
-                                        onClick = {
-                                            viewModel.sendAppLogs()
-                                        },
-                                        modifier = focusModifier,
-                                        summary = pref.summary(context, null),
-                                        onLongClick = {},
-                                        interactionSource = interactionSource,
-                                    )
-                                }
-
-                                SubtitleSettings.Reset -> {
-                                    ClickPreference(
-                                        title = stringResource(pref.title),
-                                        onClick = {
-                                            viewModel.resetSubtitleSettings()
-                                        },
-                                        modifier = focusModifier,
-                                        summary = pref.summary(context, null),
-                                        onLongClick = {},
-                                        interactionSource = interactionSource,
-                                    )
-                                }
-
-                                AppPreference.ProtectProfilePreference -> {
-                                    val summary =
-                                        when {
-                                            currentUser?.requireLogin == true -> R.string.require_login
-                                            currentUser?.hasPin == true -> R.string.require_pin_code
-                                            else -> R.string.none
-                                        }
-                                    ChoicePreference(
-                                        title = stringResource(pref.title),
-                                        summary = stringResource(summary),
-                                        interactionSource = interactionSource,
-                                        possibleValues =
-                                            listOf(
-                                                stringResource(R.string.none),
-                                                stringResource(R.string.require_pin_code),
-                                                stringResource(R.string.require_login),
-                                            ),
-                                        selectedIndex =
-                                            when {
-                                                currentUser?.requireLogin == true -> ProfileProtection.LOGIN
-                                                currentUser?.hasPin == true -> ProfileProtection.PIN
-                                                else -> ProfileProtection.NONE
-                                            }.ordinal,
-                                        onValueChange = {
-                                            currentUser?.let { user ->
-                                                when (ProfileProtection.entries[it]) {
-                                                    ProfileProtection.NONE -> {
-                                                        viewModel.removeLoginAndPin(user)
-                                                    }
-
-                                                    ProfileProtection.PIN -> {
-                                                        showPinFlow = true
-                                                    }
-
-                                                    ProfileProtection.LOGIN -> {
-                                                        viewModel.setRequireLogin(user)
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        modifier = focusModifier,
-                                    )
-                                }
-
-                                AppPreference.SeerrIntegration -> {
-                                    ClickPreference(
-                                        title = stringResource(pref.title),
-                                        onClick = {
-                                            seerrDialogMode =
-                                                when (val conn = seerrConnection.connection) {
-                                                    is SeerrConnectionStatus.Error -> {
-                                                        SeerrDialogMode.Error(
-                                                            conn.server,
-                                                            conn.user,
-                                                            conn.ex,
+                                    AppPreference.Update -> {
+                                        ClickPreference(
+                                            title =
+                                                if (release != null && updateAvailable) {
+                                                    stringResource(R.string.install_update)
+                                                } else if (!preferences.autoCheckForUpdates && release == null) {
+                                                    stringResource(R.string.check_for_updates)
+                                                } else {
+                                                    stringResource(R.string.no_update_available)
+                                                },
+                                            onClick = {
+                                                if (movementSounds) playOnClickSound(context)
+                                                if (release != null && updateAvailable) {
+                                                    release?.let {
+                                                        viewModel.navigationManager.navigateTo(
+                                                            Destination.UpdateApp,
                                                         )
+                                                    }
+                                                } else {
+                                                    updateVM.init()
+                                                }
+                                            },
+                                            onLongClick = {
+                                                if (movementSounds) playOnClickSound(context)
+                                                viewModel.navigationManager.navigateTo(Destination.UpdateApp)
+                                            },
+                                            summary =
+                                                if (updateAvailable) {
+                                                    release?.version?.toString()
+                                                } else {
+                                                    null
+                                                },
+                                            interactionSource = interactionSource,
+                                            modifier = focusModifier,
+                                        )
+                                    }
+
+                                    AppPreference.ClearImageCache -> {
+                                        val summary =
+                                            remember(cacheUsage) {
+                                                cacheUsage.let {
+                                                    val diskMB =
+                                                        it.imageDiskUsed / AppPreference.MEGA_BIT
+                                                    val memoryUsedMB =
+                                                        it.imageMemoryUsed / AppPreference.MEGA_BIT
+                                                    val memoryMaxMB =
+                                                        it.imageMemoryMax / AppPreference.MEGA_BIT
+                                                    "Disk: ${diskMB}mb, Memory: ${memoryUsedMB}mb/${memoryMaxMB}mb"
+                                                }
+                                            }
+                                        ClickPreference(
+                                            title = stringResource(pref.title),
+                                            onClick = {
+                                                SingletonImageLoader.get(context).let {
+                                                    it.memoryCache?.clear()
+                                                    it.diskCache?.clear()
+                                                    updateCache = true
+                                                }
+                                            },
+                                            modifier = focusModifier,
+                                            summary = summary,
+                                            onLongClick = {},
+                                            interactionSource = interactionSource,
+                                        )
+                                    }
+
+                                    AppPreference.UserPinnedNavDrawerItems -> {
+                                        // Thorphin: the side rail of the Alternative UI uses only part of the pins
+                                        val note = preferencePartialNote(pref, preferences)?.let { stringResource(it) }
+                                        NavDrawerPreference(
+                                            title = stringResource(pref.title),
+                                            summary =
+                                                listOfNotNull(pref.summary(context, null), note)
+                                                    .joinToString("\n")
+                                                    .ifEmpty { null },
+                                            modifier = focusModifier,
+                                            interactionSource = interactionSource,
+                                        )
+                                    }
+
+                                    AppPreference.SendAppLogs -> {
+                                        ClickPreference(
+                                            title = stringResource(pref.title),
+                                            onClick = {
+                                                viewModel.sendAppLogs()
+                                            },
+                                            modifier = focusModifier,
+                                            summary = pref.summary(context, null),
+                                            onLongClick = {},
+                                            interactionSource = interactionSource,
+                                        )
+                                    }
+
+                                    SubtitleSettings.Reset -> {
+                                        ClickPreference(
+                                            title = stringResource(pref.title),
+                                            onClick = {
+                                                viewModel.resetSubtitleSettings()
+                                            },
+                                            modifier = focusModifier,
+                                            summary = pref.summary(context, null),
+                                            onLongClick = {},
+                                            interactionSource = interactionSource,
+                                        )
+                                    }
+
+                                    AppPreference.ProtectProfilePreference -> {
+                                        val summary =
+                                            when {
+                                                currentUser?.requireLogin == true -> R.string.require_login
+                                                currentUser?.hasPin == true -> R.string.require_pin_code
+                                                else -> R.string.none
+                                            }
+                                        ChoicePreference(
+                                            title = stringResource(pref.title),
+                                            summary = stringResource(summary),
+                                            interactionSource = interactionSource,
+                                            possibleValues =
+                                                listOf(
+                                                    stringResource(R.string.none),
+                                                    stringResource(R.string.require_pin_code),
+                                                    stringResource(R.string.require_login),
+                                                ),
+                                            selectedIndex =
+                                                when {
+                                                    currentUser?.requireLogin == true -> ProfileProtection.LOGIN
+                                                    currentUser?.hasPin == true -> ProfileProtection.PIN
+                                                    else -> ProfileProtection.NONE
+                                                }.ordinal,
+                                            onValueChange = {
+                                                currentUser?.let { user ->
+                                                    when (ProfileProtection.entries[it]) {
+                                                        ProfileProtection.NONE -> {
+                                                            viewModel.removeLoginAndPin(user)
+                                                        }
+
+                                                        ProfileProtection.PIN -> {
+                                                            showPinFlow = true
+                                                        }
+
+                                                        ProfileProtection.LOGIN -> {
+                                                            viewModel.setRequireLogin(user)
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            modifier = focusModifier,
+                                        )
+                                    }
+
+                                    AppPreference.SeerrIntegration -> {
+                                        ClickPreference(
+                                            title = stringResource(pref.title),
+                                            onClick = {
+                                                seerrDialogMode =
+                                                    when (val conn = seerrConnection.connection) {
+                                                        is SeerrConnectionStatus.Error -> {
+                                                            SeerrDialogMode.Error(
+                                                                conn.server,
+                                                                conn.user,
+                                                                conn.ex,
+                                                            )
+                                                        }
+
+                                                        SeerrConnectionStatus.NotConfigured -> {
+                                                            SeerrDialogMode.Add
+                                                        }
+
+                                                        is SeerrConnectionStatus.Success -> {
+                                                            SeerrDialogMode.Remove(
+                                                                conn.current,
+                                                            )
+                                                        }
+                                                    }
+                                            },
+                                            modifier = focusModifier,
+                                            summary =
+                                                when (seerrConnection.connection) {
+                                                    is SeerrConnectionStatus.Error -> {
+                                                        stringResource(R.string.voice_error_server)
                                                     }
 
                                                     SeerrConnectionStatus.NotConfigured -> {
-                                                        SeerrDialogMode.Add
+                                                        stringResource(R.string.add_server)
                                                     }
 
                                                     is SeerrConnectionStatus.Success -> {
-                                                        SeerrDialogMode.Remove(
-                                                            conn.current,
-                                                        )
+                                                        stringResource(R.string.enabled)
                                                     }
-                                                }
-                                        },
-                                        modifier = focusModifier,
-                                        summary =
-                                            when (seerrConnection.connection) {
-                                                is SeerrConnectionStatus.Error -> {
-                                                    stringResource(R.string.voice_error_server)
-                                                }
-
-                                                SeerrConnectionStatus.NotConfigured -> {
-                                                    stringResource(R.string.add_server)
-                                                }
-
-                                                is SeerrConnectionStatus.Success -> {
-                                                    stringResource(R.string.enabled)
-                                                }
-                                            },
-                                        onLongClick = {},
-                                        interactionSource = interactionSource,
-                                    )
-                                }
-
-                                AppPreference.QuickConnect -> {
-                                    ClickPreference(
-                                        title = stringResource(pref.title),
-                                        onClick = {
-                                            if (currentUser != null) {
-                                                viewModel.resetQuickConnectStatus()
-                                                showQuickConnectDialog = true
-                                            }
-                                        },
-                                        modifier = focusModifier,
-                                        summary = pref.summary(context, null),
-                                        onLongClick = {},
-                                        interactionSource = interactionSource,
-                                    )
-                                }
-
-                                ScreensaverPreference.Start -> {
-                                    ClickPreference(
-                                        title = stringResource(pref.title),
-                                        onClick = {
-                                            viewModel.screensaverService.start()
-                                        },
-                                        modifier = focusModifier,
-                                        summary = pref.summary(context, null),
-                                        onLongClick = {},
-                                        interactionSource = interactionSource,
-                                    )
-                                }
-
-                                AppPreference.ExternalPlayerApp, AppPreference.TrailerApp -> {
-                                    val apps =
-                                        if (pref == AppPreference.TrailerApp) trailerApps else players
-                                    val value = pref.getter.invoke(preferences).toString()
-                                    val selectedIndex =
-                                        remember(value, apps) {
-                                            apps.indexOfFirstOrNull { it.identifier == value }
-                                        } ?: 0
-                                    ChoicePreference(
-                                        title = stringResource(pref.title),
-                                        summary = apps.getOrNull(selectedIndex)?.name,
-                                        interactionSource = interactionSource,
-                                        possibleValues = apps,
-                                        selectedIndex = selectedIndex,
-                                        onValueChange = { index ->
-                                            scope.launch(ExceptionHandler()) {
-                                                val newValue =
-                                                    apps.getOrNull(index)?.identifier ?: ""
-                                                preferences =
-                                                    viewModel.preferenceDataStore.updateData { prefs ->
-                                                        pref.setter.invoke(prefs, newValue)
-                                                    }
-                                            }
-                                        },
-                                        valueDisplay = { index, item ->
-                                            Row(
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                            ) {
-                                                if (item.icon != null) {
-                                                    Image(
-                                                        bitmap = item.icon,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.width(40.dp),
-                                                    )
-                                                }
-                                                Text(item.name)
-                                            }
-                                        },
-                                        modifier = focusModifier,
-                                    )
-                                }
-
-                                AppPreference.UserInterfaceLanguage -> {
-                                    val locale =
-                                        remember(currentUser?.uiLanguage) {
-                                            currentUser?.uiLanguage?.let { Locale.forLanguageTag(it) }
-                                                ?: Locale.getDefault()
-                                        }
-                                    ClickPreference(
-                                        title = stringResource(pref.title),
-                                        onClick = {
-                                            showLocaleChoiceDialog = true
-                                        },
-                                        modifier = focusModifier,
-                                        summary = locale.getDisplayName(locale),
-                                        onLongClick = null,
-                                        interactionSource = interactionSource,
-                                    )
-                                }
-
-                                ExperimentalPreference.Enable -> {
-                                    var showConfirm by remember { mutableStateOf(false) }
-                                    pref as AppSwitchPreference<AppPreferences>
-                                    val value = pref.getter.invoke(preferences)
-                                    SwitchPreference(
-                                        title = stringResource(pref.title),
-                                        value = value,
-                                        onClick = {
-                                            if (value) {
-                                                scope.launch(ExceptionHandler()) {
-                                                    preferences =
-                                                        viewModel.preferenceDataStore.updateData { prefs ->
-                                                            pref.setter.invoke(prefs, false)
-                                                        }
-                                                }
-                                            } else {
-                                                showConfirm = true
-                                            }
-                                        },
-                                        summaryOn = pref.summaryOn?.let { stringResource(pref.summaryOn) },
-                                        summaryOff = pref.summaryOff?.let { stringResource(pref.summaryOff) },
-                                    )
-                                    if (showConfirm) {
-                                        ConfirmDialog(
-                                            title = stringResource(R.string.confirm_enable_experimental_title),
-                                            body = stringResource(R.string.confirm_enable_experimental_body),
-                                            onCancel = { showConfirm = false },
-                                            onConfirm = {
-                                                showConfirm = false
-                                                scope.launch(ExceptionHandler()) {
-                                                    preferences =
-                                                        viewModel.preferenceDataStore.updateData { prefs ->
-                                                            pref.setter.invoke(prefs, true)
-                                                        }
-                                                }
-                                            },
+                                                },
+                                            onLongClick = {},
+                                            interactionSource = interactionSource,
                                         )
                                     }
-                                }
 
-                                AppPreference.AvcLevelOverride -> {
-                                    ChooseLevelPreference(
-                                        title = stringResource(pref.title),
-                                        preferences = preferences,
-                                        possibleValues = R.array.avc_levels,
-                                        entries = AvcLevel.entries,
-                                        detected = viewModel.detectedAvcLevel,
-                                        getter = { it.avcLevel },
-                                        onValueChange = { newValue ->
-                                            viewModel.preferenceDataStore.updateData { prefs ->
-                                                prefs.updatePlaybackOverrides {
-                                                    avcLevel = newValue.level
+                                    AppPreference.QuickConnect -> {
+                                        ClickPreference(
+                                            title = stringResource(pref.title),
+                                            onClick = {
+                                                if (currentUser != null) {
+                                                    viewModel.resetQuickConnectStatus()
+                                                    showQuickConnectDialog = true
                                                 }
+                                            },
+                                            modifier = focusModifier,
+                                            summary = pref.summary(context, null),
+                                            onLongClick = {},
+                                            interactionSource = interactionSource,
+                                        )
+                                    }
+
+                                    ScreensaverPreference.Start -> {
+                                        ClickPreference(
+                                            title = stringResource(pref.title),
+                                            onClick = {
+                                                viewModel.screensaverService.start()
+                                            },
+                                            modifier = focusModifier,
+                                            summary = pref.summary(context, null),
+                                            onLongClick = {},
+                                            interactionSource = interactionSource,
+                                        )
+                                    }
+
+                                    AppPreference.ExternalPlayerApp, AppPreference.TrailerApp -> {
+                                        val apps =
+                                            if (pref == AppPreference.TrailerApp) trailerApps else players
+                                        val value = pref.getter.invoke(preferences).toString()
+                                        val selectedIndex =
+                                            remember(value, apps) {
+                                                apps.indexOfFirstOrNull { it.identifier == value }
+                                            } ?: 0
+                                        ChoicePreference(
+                                            title = stringResource(pref.title),
+                                            summary = apps.getOrNull(selectedIndex)?.name,
+                                            interactionSource = interactionSource,
+                                            possibleValues = apps,
+                                            selectedIndex = selectedIndex,
+                                            onValueChange = { index ->
+                                                scope.launch(ExceptionHandler()) {
+                                                    val newValue =
+                                                        apps.getOrNull(index)?.identifier ?: ""
+                                                    preferences =
+                                                        viewModel.preferenceDataStore.updateData { prefs ->
+                                                            pref.setter.invoke(prefs, newValue)
+                                                        }
+                                                }
+                                            },
+                                            valueDisplay = { index, item ->
+                                                Row(
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    if (item.icon != null) {
+                                                        Image(
+                                                            bitmap = item.icon,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.width(40.dp),
+                                                        )
+                                                    }
+                                                    Text(item.name)
+                                                }
+                                            },
+                                            modifier = focusModifier,
+                                        )
+                                    }
+
+                                    AppPreference.UserInterfaceLanguage -> {
+                                        val locale =
+                                            remember(currentUser?.uiLanguage) {
+                                                currentUser?.uiLanguage?.let { Locale.forLanguageTag(it) }
+                                                    ?: Locale.getDefault()
                                             }
-                                        },
-                                        interactionSource = interactionSource,
-                                        modifier = focusModifier,
-                                    )
-                                }
+                                        ClickPreference(
+                                            title = stringResource(pref.title),
+                                            onClick = {
+                                                showLocaleChoiceDialog = true
+                                            },
+                                            modifier = focusModifier,
+                                            summary = locale.getDisplayName(locale),
+                                            onLongClick = null,
+                                            interactionSource = interactionSource,
+                                        )
+                                    }
 
-                                AppPreference.HevcLevelOverride -> {
-                                    ChooseLevelPreference(
-                                        title = stringResource(pref.title),
-                                        preferences = preferences,
-                                        possibleValues = R.array.hevc_levels,
-                                        entries = HevcLevel.entries,
-                                        detected = viewModel.detectedHevcLevel,
-                                        getter = { it.hevcLevel },
-                                        onValueChange = { newValue ->
-                                            viewModel.preferenceDataStore.updateData { prefs ->
-                                                prefs.updatePlaybackOverrides {
-                                                    hevcLevel = newValue.level
-                                                }
-                                            }
-                                        },
-                                        interactionSource = interactionSource,
-                                        modifier = focusModifier,
-                                    )
-                                }
-
-                                else -> {
-                                    val value = pref.getter.invoke(preferences)
-                                    val disabledReason = preferenceDisabledReason(pref, preferences)
-                                    val partialNote = preferencePartialNote(pref, preferences)
-                                    ComposablePreference(
-                                        preference = pref,
-                                        value = value,
-                                        onNavigate = viewModel.navigationManager::navigateTo,
-                                        onValueChange = { newValue ->
-                                            val validation = pref.validate(preferences, newValue)
-                                            when (validation) {
-                                                is PreferenceValidation.Invalid -> {
-                                                    // TODO?
-                                                    Toast
-                                                        .makeText(
-                                                            context,
-                                                            validation.message,
-                                                            Toast.LENGTH_SHORT,
-                                                        ).show()
-                                                }
-
-                                                PreferenceValidation.Valid -> {
+                                    ExperimentalPreference.Enable -> {
+                                        var showConfirm by remember { mutableStateOf(false) }
+                                        pref as AppSwitchPreference<AppPreferences>
+                                        val value = pref.getter.invoke(preferences)
+                                        SwitchPreference(
+                                            title = stringResource(pref.title),
+                                            value = value,
+                                            onClick = {
+                                                if (value) {
                                                     scope.launch(ExceptionHandler()) {
                                                         preferences =
                                                             viewModel.preferenceDataStore.updateData { prefs ->
-                                                                pref.setter(prefs, newValue)
+                                                                pref.setter.invoke(prefs, false)
                                                             }
                                                     }
+                                                } else {
+                                                    showConfirm = true
                                                 }
-                                            }
-                                        },
-                                        interactionSource = interactionSource,
-                                        modifier = focusModifier,
-                                        // Thorphin: settings that do nothing with the home screen style are disabled
-                                        enabled = disabledReason == null,
-                                        disabledSummary = disabledReason?.let { stringResource(it) },
-                                        note = partialNote?.let { stringResource(it) },
-                                    )
+                                            },
+                                            summaryOn = pref.summaryOn?.let { stringResource(pref.summaryOn) },
+                                            summaryOff = pref.summaryOff?.let { stringResource(pref.summaryOff) },
+                                        )
+                                        if (showConfirm) {
+                                            ConfirmDialog(
+                                                title = stringResource(R.string.confirm_enable_experimental_title),
+                                                body = stringResource(R.string.confirm_enable_experimental_body),
+                                                onCancel = { showConfirm = false },
+                                                onConfirm = {
+                                                    showConfirm = false
+                                                    scope.launch(ExceptionHandler()) {
+                                                        preferences =
+                                                            viewModel.preferenceDataStore.updateData { prefs ->
+                                                                pref.setter.invoke(prefs, true)
+                                                            }
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+
+                                    AppPreference.AvcLevelOverride -> {
+                                        ChooseLevelPreference(
+                                            title = stringResource(pref.title),
+                                            preferences = preferences,
+                                            possibleValues = R.array.avc_levels,
+                                            entries = AvcLevel.entries,
+                                            detected = viewModel.detectedAvcLevel,
+                                            getter = { it.avcLevel },
+                                            onValueChange = { newValue ->
+                                                viewModel.preferenceDataStore.updateData { prefs ->
+                                                    prefs.updatePlaybackOverrides {
+                                                        avcLevel = newValue.level
+                                                    }
+                                                }
+                                            },
+                                            interactionSource = interactionSource,
+                                            modifier = focusModifier,
+                                        )
+                                    }
+
+                                    AppPreference.HevcLevelOverride -> {
+                                        ChooseLevelPreference(
+                                            title = stringResource(pref.title),
+                                            preferences = preferences,
+                                            possibleValues = R.array.hevc_levels,
+                                            entries = HevcLevel.entries,
+                                            detected = viewModel.detectedHevcLevel,
+                                            getter = { it.hevcLevel },
+                                            onValueChange = { newValue ->
+                                                viewModel.preferenceDataStore.updateData { prefs ->
+                                                    prefs.updatePlaybackOverrides {
+                                                        hevcLevel = newValue.level
+                                                    }
+                                                }
+                                            },
+                                            interactionSource = interactionSource,
+                                            modifier = focusModifier,
+                                        )
+                                    }
+
+                                    else -> {
+                                        val value = pref.getter.invoke(preferences)
+                                        val disabledReason =
+                                            preferenceDisabledReason(pref, preferences, viewModel.dolbyVisionProfile7Support)
+                                        val partialNote = preferencePartialNote(pref, preferences)
+                                        ComposablePreference(
+                                            preference = pref,
+                                            value = value,
+                                            onNavigate = viewModel.navigationManager::navigateTo,
+                                            onValueChange = { newValue ->
+                                                val validation = pref.validate(preferences, newValue)
+                                                when (validation) {
+                                                    is PreferenceValidation.Invalid -> {
+                                                        // TODO?
+                                                        Toast
+                                                            .makeText(
+                                                                context,
+                                                                validation.message,
+                                                                Toast.LENGTH_SHORT,
+                                                            ).show()
+                                                    }
+
+                                                    PreferenceValidation.Valid -> {
+                                                        scope.launch(ExceptionHandler()) {
+                                                            preferences =
+                                                                viewModel.preferenceDataStore.updateData { prefs ->
+                                                                    pref.setter(prefs, newValue)
+                                                                }
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            interactionSource = interactionSource,
+                                            modifier = focusModifier,
+                                            // Thorphin: settings that do nothing with the home screen style are disabled
+                                            enabled = disabledReason == null,
+                                            disabledSummary = disabledReason?.let { stringResource(it) },
+                                            note = partialNote?.let { stringResource(it) },
+                                        )
+                                    }
                                 }
                             }
                         }

@@ -22,7 +22,7 @@ import java.nio.ByteBuffer
  * The buffer is the decoder's input buffer, so it is direct: `hasArray()` is false and `array()`
  * throws. Read and write it with the absolute `get(int)` and `put(int, Byte)`, or through a
  * [ByteBuffer.duplicate] for bulk moves, never through a backing array. The absolute bulk
- * `put(int, ByteBuffer, int, int)` is API 34 and `minSdk` is 23, so moving bytes means absolute
+ * `put(int, ByteBuffer, int, int)` is API 34 and `minSdk` is lower, so moving bytes means absolute
  * puts or a duplicate.
  */
 fun interface BitstreamFilter {
@@ -40,19 +40,27 @@ fun interface BitstreamFilter {
 }
 
 /**
- * A [MediaCodecAdapter.Factory] which runs [filters] over the samples of Dolby Vision streams
- * before they are queued to the decoder.
+ * A [MediaCodecAdapter.Factory] which runs filters over the samples of Dolby Vision streams before
+ * they are queued to the decoder.
  *
- * The wrapper is only applied when a Dolby Vision decoder was actually selected, so playback which
- * falls back to a regular HEVC/AVC decoder sees the bitstream as it came out of the extractor.
+ * @param filters the filters for a Dolby Vision decoder
+ * @param hevcFallbackFilters the filters for when a Dolby Vision stream plays on a regular HEVC
+ *   decoder instead
  */
 class BitstreamFilteringCodecAdapterFactory(
     private val delegate: MediaCodecAdapter.Factory,
     private val filters: List<BitstreamFilter>,
+    private val hevcFallbackFilters: List<BitstreamFilter> = emptyList(),
 ) : MediaCodecAdapter.Factory {
     override fun createAdapter(configuration: MediaCodecAdapter.Configuration): MediaCodecAdapter {
         val adapter = delegate.createAdapter(configuration)
-        return if (filters.isNotEmpty() && configuration.codecInfo.mimeType == MimeTypes.VIDEO_DOLBY_VISION) {
+        val filters =
+            when (configuration.codecInfo.mimeType) {
+                MimeTypes.VIDEO_DOLBY_VISION -> filters
+                MimeTypes.VIDEO_H265 if configuration.format.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION -> hevcFallbackFilters
+                else -> emptyList()
+            }
+        return if (filters.isNotEmpty()) {
             Timber.i(
                 "Filtering the bitstream of Dolby Vision playback on %s with %s",
                 configuration.codecInfo.name,

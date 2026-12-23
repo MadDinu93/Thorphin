@@ -1,5 +1,9 @@
 package com.github.damontecres.wholphin.util
 
+import android.content.Context
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.view.Display
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import com.github.damontecres.wholphin.preferences.ExperimentalPreferences
@@ -22,26 +26,59 @@ import com.github.damontecres.wholphin.util.profile.MediaCodecCapabilitiesTest
  *   media3 picks the decoder by `Format.codecs` and a decoder which does not list profile 7 would
  *   otherwise never be chosen for it.
  *
- * Both are switched on by [isWanted], as is direct play of profile 7 in the device profile.
+ * What happens on a device is decided by [handling], which also switches on direct play of profile 7 in
+ * the device profile. A device that cannot show the converted stream as Dolby Vision gets a clean HDR10
+ * picture instead: the track is still advertised as 8.1, which media3 plays on a regular HEVC decoder,
+ * and [DolbyVisionBaseLayerFilter] removes the enhancement layer that some of those decoders choke on.
  */
 object DolbyVisionProfile7Conversion {
     /**
-     * True when the user asked for the conversion and this device is one it helps: it has a Dolby
-     * Vision decoder but that decoder does not list profile 7. A device which decodes profile 7
-     * itself is left alone, since it can use the enhancement layer the conversion would throw
-     * away, and a device without a Dolby Vision decoder has nothing to hand the converted stream to.
+     * What this device can do with profile 7
      *
-     * Any Dolby Vision decoder is assumed to take single-layer profile 8, as in
-     * [MediaCodecCapabilitiesTest.supportsHevcDolbyVision]: MediaTek TV decoders such as
-     * `c2.mtk.dvhe.stn.decoder` only list profile 5 yet play profile 8 as Dolby Vision.
+     * @param displaySupportsDolbyVision media3 never picks a Dolby Vision decoder without it
      */
-    fun isWanted(
-        experimental: ExperimentalPreferences,
+    fun support(
         mediaTest: MediaCodecCapabilitiesTest,
-    ): Boolean =
-        experimental.enabled { convertDolbyVisionProfile7 } &&
-            !mediaTest.supportsHevcDolbyVisionEL() &&
-            mediaTest.supportsHevcDolbyVision()
+        displaySupportsDolbyVision: Boolean,
+    ): Profile7Support =
+        when {
+            !displaySupportsDolbyVision || !mediaTest.supportsHevcDolbyVision() -> Profile7Support.NO_DOLBY_VISION
+            mediaTest.supportsHevcDolbyVisionEL() -> Profile7Support.NATIVE
+            mediaTest.supportsHevcDolbyVisionProfile8() -> Profile7Support.CONVERTIBLE
+            else -> Profile7Support.UNCONFIRMED
+        }
+
+    /**
+     * How profile 7 is played with the user's settings on a device with [support]
+     */
+    fun handling(
+        experimental: ExperimentalPreferences,
+        support: Profile7Support,
+        supportsHdr10: Boolean,
+    ): Profile7Handling {
+        val baseLayer = if (supportsHdr10) Profile7Handling.BASE_LAYER else Profile7Handling.UNTOUCHED
+        return when (support) {
+            Profile7Support.NATIVE -> {
+                Profile7Handling.UNTOUCHED
+            }
+
+            Profile7Support.CONVERTIBLE -> {
+                if (experimental.enabled { convertDolbyVisionProfile7 }) {
+                    Profile7Handling.CONVERT
+                } else {
+                    Profile7Handling.UNTOUCHED
+                }
+            }
+
+            Profile7Support.UNCONFIRMED -> {
+                if (experimental.enabled { forceConvertDolbyVisionProfile7 }) Profile7Handling.CONVERT else baseLayer
+            }
+
+            Profile7Support.NO_DOLBY_VISION -> {
+                baseLayer
+            }
+        }
+    }
 
     /** Whether [format] is a Dolby Vision profile 7 video track, in either sample entry form. */
     fun isProfile7(format: Format): Boolean {
@@ -68,4 +105,52 @@ object DolbyVisionProfile7Conversion {
 
     private const val CODECS_PREFIX_DVHE_07 = "dvhe.07"
     private const val CODECS_PREFIX_DVH1_07 = "dvh1.07"
+}
+
+/**
+ * What a device can do with Dolby Vision profile 7
+ */
+enum class Profile7Support {
+    /** The decoder lists profile 7, so there is nothing to convert */
+    NATIVE,
+
+    /** The decoder lists profile 8 but not 7, the case the conversion is made for */
+    CONVERTIBLE,
+
+    /**
+     * There is a Dolby Vision decoder, but it lists neither 7 nor 8. Some MediaTek TV decoders only list profile 5
+     * and still play profile 8, others show it as plain HDR or with wrong colors.
+     */
+    UNCONFIRMED,
+
+    /** No Dolby Vision decoder, or a display without Dolby Vision */
+    NO_DOLBY_VISION,
+}
+
+/**
+ * How Dolby Vision profile 7 is played
+ */
+enum class Profile7Handling {
+    /** Left to the device, or to the server when the device cannot play it */
+    UNTOUCHED,
+
+    /** Converted to profile 8.1 for the Dolby Vision decoder */
+    CONVERT,
+
+    /** Only the HDR10 base layer, on the regular HEVC decoder */
+    BASE_LAYER,
+}
+
+/**
+ * Whether the display accepts Dolby Vision, by the same rule media3 uses to pick a decoder
+ */
+fun displaySupportsDolbyVision(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+        return true
+    }
+    val display = context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+
+    @Suppress("DEPRECATION")
+    val hdrTypes = display?.takeIf { it.isHdr }?.hdrCapabilities?.supportedHdrTypes ?: return false
+    return hdrTypes.contains(Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION)
 }

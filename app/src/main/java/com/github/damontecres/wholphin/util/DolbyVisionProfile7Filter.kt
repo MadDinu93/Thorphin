@@ -13,20 +13,10 @@ import java.nio.ByteBuffer
  * Rewrites the Dolby Vision RPU of one access unit, in place. The production implementation is
  * libdovi, as packaged by ExoplayerHdrUtils; tests substitute their own.
  *
- * Both methods take a direct buffer whose access unit starts at index 0 and is [size] bytes long.
- * That is the shape the native code reads: it takes the buffer's address and capacity, not its
- * position and limit.
+ * It takes a direct buffer whose access unit starts at index 0 and is `size` bytes long. That is the
+ * shape the native code reads: it takes the buffer's address and capacity, not its position and limit.
  */
-interface RpuRewriter {
-    /**
-     * The Dolby Vision profile of the RPU (NAL unit type 62) in the access unit, or 0 when there is
-     * none it can parse.
-     */
-    fun profileOf(
-        frame: ByteBuffer,
-        size: Int,
-    ): Int
-
+fun interface RpuRewriter {
     /**
      * Rewrites the profile 7 RPU in the access unit into its profile 8.1 form and returns the new
      * size of the access unit. The bytes after the RPU move to stay contiguous, so the buffer's
@@ -41,11 +31,6 @@ interface RpuRewriter {
 /** [RpuRewriter] on libdovi. Constructing it loads the native library, which throws a [LinkageError] on an ABI it does not ship for. */
 class LibDoviRpuRewriter : RpuRewriter {
     private val libDovi = LibDovi()
-
-    override fun profileOf(
-        frame: ByteBuffer,
-        size: Int,
-    ): Int = libDovi.getFrameInfo(frame, size)?.doviProfile ?: 0
 
     override fun convertToProfile8(
         frame: ByteBuffer,
@@ -68,8 +53,10 @@ class LibDoviRpuRewriter : RpuRewriter {
  * decoder handed a dual layer stream under that name keeps it out of the Dolby Vision pipeline and
  * shows the HDR10 base layer, which is the very symptom this filter exists to fix.
  *
- * Every access unit is judged on its own. One without an RPU, or whose RPU is not profile 7, is
- * left exactly as it came, and so is one libdovi refuses. The rewrite happens in a scratch buffer
+ * Every access unit is judged on its own, since the decoder and this filter can live on into the next
+ * video: libdovi would turn the RPU of a profile 5 stream into profile 8.1 as well, which gives a
+ * picture with completely wrong colors. One without an RPU, or whose RPU is not profile 7, is left
+ * exactly as it came, and so is one libdovi refuses. The rewrite happens in a scratch buffer
  * and is copied back only once it has succeeded and fits, so a refused access unit reaches the
  * decoder untouched rather than half rewritten.
  *
@@ -88,8 +75,6 @@ class DolbyVisionProfile7Filter(
 
     /** The access unit without its enhancement layer, where libdovi rewrites the RPU. Direct, because the native code needs its address. */
     private var scratch: ByteBuffer? = null
-
-    private var profileConfirmed = false
 
     private var timedCount = 0
     private var timedNanos = 0L
@@ -118,15 +103,15 @@ class DolbyVisionProfile7Filter(
         offset: Int,
         size: Int,
     ): Int {
-        if (!startsWithStartCode(data, offset, size)) {
+        if (!HevcNalUnits.startsWithStartCode(data, offset, size)) {
             return size
         }
         val rewriter = rewriter() ?: return size
 
         val staging = staging(size)
-        window(data, offset, size).get(staging, 0, size)
+        HevcNalUnits.window(data, offset, size).get(staging, 0, size)
 
-        // One walk over the access unit both drops the enhancement layer and looks for the RPU:
+        // One walk over the access unit both drops the enhancement layer and checks the RPU:
         // on a 32-bit TV every extra pass over a multi megabyte UHD frame shows up as stutter
         val scratch = scratch(size + RPU_GROWTH_HEADROOM_BYTES)
         val kept = copyWithoutEnhancementLayer(staging, size, scratch)
@@ -136,14 +121,6 @@ class DolbyVisionProfile7Filter(
         }
         val converted =
             try {
-                // The profile does not change within a stream, so libdovi parses it once
-                if (!profileConfirmed) {
-                    if (rewriter.profileOf(scratch, kept) != DOLBY_VISION_PROFILE_7) {
-                        passedThroughCount++
-                        return size
-                    }
-                    profileConfirmed = true
-                }
                 rewriter.convertToProfile8(scratch, kept)
             } catch (e: RuntimeException) {
                 refuse("the RPU rewrite threw", e)
@@ -154,7 +131,7 @@ class DolbyVisionProfile7Filter(
             return size
         }
 
-        window(data, offset, converted).put(window(scratch, 0, converted))
+        HevcNalUnits.window(data, offset, converted).put(HevcNalUnits.window(scratch, 0, converted))
         convertedCount++
         return converted
     }
@@ -234,12 +211,6 @@ class DolbyVisionProfile7Filter(
     private companion object {
         const val DOLBY_VISION_PROFILE_7 = 7
 
-        /** HEVC NAL unit type carrying the Dolby Vision RPU. */
-        const val NAL_UNIT_TYPE_RPU = 62
-
-        /** HEVC NAL unit type carrying the Dolby Vision enhancement layer picture. */
-        const val NAL_UNIT_TYPE_ENHANCEMENT_LAYER = 63
-
         /** Big enough for a UHD access unit without regrowing on every early frame. */
         const val INITIAL_CAPACITY_BYTES = 512 * 1024
 
@@ -253,111 +224,32 @@ class DolbyVisionProfile7Filter(
         /** About ten seconds of 24 fps video between timing log lines. */
         const val TIMING_LOG_INTERVAL = 240
 
-        private fun startsWithStartCode(
-            data: ByteBuffer,
-            offset: Int,
-            size: Int,
-        ): Boolean {
-            if (size < 4) {
-                return false
-            }
-            return data.get(offset) == 0.toByte() &&
-                data.get(offset + 1) == 0.toByte() &&
-                (
-                    data.get(offset + 2) == 1.toByte() ||
-                        (data.get(offset + 2) == 0.toByte() && data.get(offset + 3) == 1.toByte())
-                )
-        }
-
         /**
          * Copies the Annex B access unit in `[0, length)` of [source] into [target] from index 0,
          * leaving out every enhancement layer NAL unit, and returns the number of bytes copied, or
-         * -1 when the access unit carries no RPU and so has nothing to convert.
+         * -1 when the access unit carries no profile 7 RPU and so has nothing to convert.
          */
         fun copyWithoutEnhancementLayer(
             source: ByteArray,
             length: Int,
             target: ByteBuffer,
         ): Int {
-            var unit = 0
             var written = 0
             var rpuFound = false
-            while (unit < length) {
-                val payload = unit + startCodeLength(source, unit)
-                if (payload >= length) {
-                    // A start code with nothing behind it. Not something to interpret; kept as it came.
-                    target.put(source, unit, length - unit)
-                    written += length - unit
-                    break
-                }
-                val next = nextStartCode(source, payload, length)
-                val type = nalUnitType(source[payload])
-                if (type == NAL_UNIT_TYPE_RPU) {
+            HevcNalUnits.forEach(source, length) { type, start, header, end ->
+                if (type == HevcNalUnits.TYPE_RPU) {
+                    val profile = DolbyVisionRpuHeader.profileOf(source, header + HevcNalUnits.HEADER_LENGTH, end)
+                    if (profile != DOLBY_VISION_PROFILE_7) {
+                        return -1
+                    }
                     rpuFound = true
                 }
-                if (type != NAL_UNIT_TYPE_ENHANCEMENT_LAYER) {
-                    target.put(source, unit, next - unit)
-                    written += next - unit
+                if (type != HevcNalUnits.TYPE_ENHANCEMENT_LAYER) {
+                    target.put(source, start, end - start)
+                    written += end - start
                 }
-                unit = next
             }
             return if (rpuFound) written else -1
-        }
-
-        /**
-         * A view of `[offset, offset + length)` of [data] with a position and limit of its own, so
-         * that bulk copies leave the buffer's untouched. The position and limit calls go through
-         * [Buffer]: the [ByteBuffer] overrides which return a ByteBuffer are API 34, and `minSdk` is 23.
-         */
-        private fun window(
-            data: ByteBuffer,
-            offset: Int,
-            length: Int,
-        ): ByteBuffer {
-            val view = data.duplicate()
-            val buffer: Buffer = view
-            buffer.clear()
-            buffer.position(offset)
-            buffer.limit(offset + length)
-            return view
-        }
-
-        /** nal_unit_type is the 6 bits after forbidden_zero_bit, H.265 section 7.3.1.2. */
-        private fun nalUnitType(header: Byte): Int = (header.toInt() shr 1) and 0x3F
-
-        /** Length of the start code at [at], which the caller knows is one: 3 or 4 bytes. */
-        private fun startCodeLength(
-            data: ByteArray,
-            at: Int,
-        ): Int = if (data[at + 2] == 1.toByte()) 3 else 4
-
-        /**
-         * Index of the next Annex B start code at or after [from], or [limit] if there is none. A
-         * fourth leading zero byte counts as part of the start code, which is the form media3's
-         * extractors emit; three byte codes are walked all the same.
-         */
-        private fun nextStartCode(
-            data: ByteArray,
-            from: Int,
-            limit: Int,
-        ): Int {
-            // Looks at every third byte: a byte above 1 cannot be part of a start code, so the
-            // two positions before it are skipped too
-            var i = from
-            while (i + 2 < limit) {
-                val third = data[i + 2].toInt() and 0xFF
-                if (third > 1) {
-                    i += 3
-                } else if (third == 1) {
-                    if (data[i] == 0.toByte() && data[i + 1] == 0.toByte()) {
-                        return if (i > from && data[i - 1] == 0.toByte()) i - 1 else i
-                    }
-                    i += 3
-                } else {
-                    i++
-                }
-            }
-            return limit
         }
     }
 }

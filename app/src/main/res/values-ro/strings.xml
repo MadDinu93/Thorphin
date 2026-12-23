@@ -630,7 +630,13 @@
     <string name="prefer_dovi_over_hdr10_plus">Preferă Dolby Vision în fața HDR10+</string>
     <string name="prefer_dovi_over_hdr10_plus_summary">Elimină metadatele HDR10+ din videoclipurile Dolby Vision, pentru televizoarele care altfel le redau ca HDR10+</string>
     <string name="convert_dovi_profile_7">Convertește Dolby Vision Profile 7 în 8.1</string>
-    <string name="convert_dovi_profile_7_summary">Rescrie Profile 7 cu strat dublu în Profile 8.1 cu strat unic înainte de decodor și îl redă direct, pentru dispozitivele al căror decodor listează Profile 8</string>
+    <string name="convert_dovi_profile_7_summary">Redă fișierele Dolby Vision cu strat dublu (remuxuri 4K Blu-ray) ca Dolby Vision pe acest televizor</string>
+    <string name="force_convert_dovi_profile_7">Convertește Profile 7 chiar dacă nu e confirmat</string>
+    <string name="force_convert_dovi_profile_7_summary">Dezactivează la loc dacă arată greșit culorile sau imaginea rămâne neagră</string>
+    <string name="dovi_profile_7_native">Nu e nevoie, televizorul redă singur Dolby Vision Profile 7</string>
+    <string name="dovi_not_supported">Televizorul nu are Dolby Vision, fișierele acestea se redau ca HDR10</string>
+    <string name="dovi_profile_8_unconfirmed">Televizorul nu anunță suport pentru Profile 8, fișierele acestea se redau ca HDR10</string>
+    <string name="dovi_force_not_needed">Nu e nevoie, televizorul suportă conversia</string>
     <string name="software_decoding_av1">Decodare software AV1</string>
     <string name="image_subtitle_opacity">Opacitatea subtitrărilor imagine</string>
     <string name="play_slideshow">Redă prezentarea</string>

@@ -4,20 +4,25 @@ import androidx.annotation.StringRes
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.preferences.AppPreference
 import com.github.damontecres.wholphin.preferences.AppPreferences
+import com.github.damontecres.wholphin.preferences.ExperimentalPreference
 import com.github.damontecres.wholphin.preferences.HomeScreenStyle
 import com.github.damontecres.wholphin.preferences.NavigationStyle
 import com.github.damontecres.wholphin.ui.theme.isAlternative
 import com.github.damontecres.wholphin.ui.theme.isLiquid
 import com.github.damontecres.wholphin.ui.theme.isMinimalist
+import com.github.damontecres.wholphin.util.Profile7Support
 
 /**
  * The reason a setting does nothing with the chosen home screen style or the other settings, or null when it applies.
  * Such a setting is shown disabled with this text instead of its value.
+ *
+ * @param profile7Support what this device can do with Dolby Vision profile 7, if known
  */
 @StringRes
 fun preferenceDisabledReason(
     pref: AppPreference<AppPreferences, *>,
     prefs: AppPreferences,
+    profile7Support: Profile7Support? = null,
 ): Int? {
     val ui = prefs.interfacePreferences
     val style = ui.homeScreenStyle
@@ -53,6 +58,24 @@ fun preferenceDisabledReason(
         // Only the hero card of the Alternative UI Minimalist has details over its trailer
         AppPreference.HideDetailsDuringTrailer -> {
             R.string.hide_details_during_trailer_disabled.takeIf { !style.isMinimalist }
+        }
+
+        ExperimentalPreference.ConvertDolbyVisionProfile7 -> {
+            when (profile7Support) {
+                Profile7Support.NATIVE -> R.string.dovi_profile_7_native
+                Profile7Support.NO_DOLBY_VISION -> R.string.dovi_not_supported
+                Profile7Support.UNCONFIRMED -> R.string.dovi_profile_8_unconfirmed
+                Profile7Support.CONVERTIBLE, null -> null
+            }
+        }
+
+        ExperimentalPreference.ForceConvertDolbyVisionProfile7 -> {
+            when (profile7Support) {
+                Profile7Support.NATIVE -> R.string.dovi_profile_7_native
+                Profile7Support.NO_DOLBY_VISION -> R.string.dovi_not_supported
+                Profile7Support.CONVERTIBLE -> R.string.dovi_force_not_needed
+                Profile7Support.UNCONFIRMED, null -> null
+            }
         }
 
         else -> {

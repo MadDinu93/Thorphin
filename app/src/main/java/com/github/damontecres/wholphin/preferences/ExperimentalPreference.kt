@@ -59,6 +59,18 @@ object ExperimentalPreference {
             summary = R.string.convert_dovi_profile_7_summary,
         )
 
+    // Thorphin: only does something for a Dolby Vision decoder that does not list profile 8
+    val ForceConvertDolbyVisionProfile7 =
+        AppSwitchPreference<AppPreferences>(
+            title = R.string.force_convert_dovi_profile_7,
+            defaultValue = false,
+            getter = { it.experimentalPreferences.forceConvertDolbyVisionProfile7 },
+            setter = { prefs, value ->
+                prefs.updateExperimentalPreferences { forceConvertDolbyVisionProfile7 = value }
+            },
+            summary = R.string.force_convert_dovi_profile_7_summary,
+        )
+
     val DirectPlayInvalidDolbyVision =
         AppSwitchPreference<AppPreferences>(
             title = R.string.direct_play_invalid_dovi,
@@ -116,6 +128,7 @@ val experimentalPreferences =
                         ExperimentalPreference.VideoTunneling,
                         ExperimentalPreference.PreferDolbyVisionOverHdr10Plus,
                         ExperimentalPreference.ConvertDolbyVisionProfile7,
+                        ExperimentalPreference.ForceConvertDolbyVisionProfile7,
                         ExperimentalPreference.DirectPlayInvalidDolbyVision,
                         ExperimentalPreference.PreferAc3ForSurround,
                         ExperimentalPreference.DisableAudioOffload,

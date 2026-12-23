@@ -90,6 +90,8 @@ class PreferencesViewModel
                 HevcLevel.entries.firstOrNull { it.level == level } ?: HevcLevel.entries.first()
             }
 
+        val dolbyVisionProfile7Support = deviceProfileService.dolbyVisionProfile7Support()
+
         private val _quickConnectStatus = MutableStateFlow<LoadingState>(LoadingState.Pending)
         val quickConnectStatus: StateFlow<LoadingState> = _quickConnectStatus
 

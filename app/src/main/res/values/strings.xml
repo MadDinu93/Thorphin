@@ -559,7 +559,13 @@
     <string name="direct_play_invalid_dovi">Direct play out-of-spec Dolby Vision</string>
     <string name="direct_play_invalid_dovi_summary">Direct play Dolby Vision files marked \'DOVIInvalid\' by the server, such pgrofile 8.6</string>
     <string name="convert_dovi_profile_7">Convert Dolby Vision Profile 7 to 8.1</string>
-    <string name="convert_dovi_profile_7_summary">Rewrites dual-layer Profile 7 into single-layer Profile 8.1 before the decoder and direct plays it, for devices whose decoder lists Profile 8 but not Profile 7</string>
+    <string name="convert_dovi_profile_7_summary">Plays dual-layer Dolby Vision files (4K Blu-ray remuxes) as Dolby Vision on this TV</string>
+    <string name="force_convert_dovi_profile_7">Convert Profile 7 even if unconfirmed</string>
+    <string name="force_convert_dovi_profile_7_summary">Turn it off again if the colors look wrong or the picture stays black</string>
+    <string name="dovi_profile_7_native">Not needed, this TV plays Dolby Vision Profile 7 by itself</string>
+    <string name="dovi_not_supported">This TV does not support Dolby Vision, these files play as HDR10</string>
+    <string name="dovi_profile_8_unconfirmed">This TV does not report support for Profile 8, these files play as HDR10</string>
+    <string name="dovi_force_not_needed">Not needed, this TV supports the conversion</string>
 
     <string name="discover">Discover</string>
     <string name="request">Request</string>

@@ -9,7 +9,10 @@ import com.github.damontecres.wholphin.preferences.PlaybackOverrides
 import com.github.damontecres.wholphin.preferences.enabled
 import com.github.damontecres.wholphin.preferences.getHdrRangeTypesFor
 import com.github.damontecres.wholphin.util.DolbyVisionProfile7Conversion
+import com.github.damontecres.wholphin.util.Profile7Handling
+import com.github.damontecres.wholphin.util.Profile7Support
 import com.github.damontecres.wholphin.util.WholphinDispatchers
+import com.github.damontecres.wholphin.util.displaySupportsDolbyVision
 import com.github.damontecres.wholphin.util.profile.MediaCodecCapabilitiesTest
 import com.github.damontecres.wholphin.util.profile.createDeviceProfile
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,6 +37,20 @@ class DeviceProfileService
             // Created lazily below on another thread since it cn take time
             MediaCodecCapabilitiesTest(context)
         }
+
+        /**
+         * Asked every time and not cached, since a TV box can be moved to another display
+         */
+        fun dolbyVisionProfile7Support(): Profile7Support =
+            DolbyVisionProfile7Conversion.support(mediaCodecCapabilitiesTest, displaySupportsDolbyVision(context))
+
+        fun dolbyVisionProfile7Handling(experimental: ExperimentalPreferences): Profile7Handling =
+            DolbyVisionProfile7Conversion.handling(
+                experimental = experimental,
+                support = dolbyVisionProfile7Support(),
+                supportsHdr10 = mediaCodecCapabilitiesTest.supportsHevcHDR10(),
+            )
+
         private val mutex = Mutex()
 
         private var configuration: DeviceProfileConfiguration? = null
@@ -51,6 +68,7 @@ class DeviceProfileService
                             maxBitrate = prefs.maxBitrate.toInt(),
                             overrides = prefs.overrides,
                             experimental = appPrefs.experimentalPreferences,
+                            profile7Handling = dolbyVisionProfile7Handling(appPrefs.experimentalPreferences),
                             jellyfinTenEleven =
                                 serverVersion != null && serverVersion >= ServerVersion(10, 11, 0),
                         )
@@ -67,8 +85,9 @@ class DeviceProfileService
                                         appPrefs
                                             .getHdrRangeTypesFor(HdrOverrideMode.HDR_OVERRIDE_ENABLE, newConfig.jellyfinTenEleven)
                                             .let(::addAll)
-                                        // A profile 7 track the player converts to 8.1 is one the server need not transcode
-                                        if (DolbyVisionProfile7Conversion.isWanted(newConfig.experimental, mediaCodecCapabilitiesTest)) {
+                                        // The server need not transcode a profile 7 track the player converts to 8.1 or
+                                        // reduces to its HDR10 base layer
+                                        if (newConfig.profile7Handling != Profile7Handling.UNTOUCHED) {
                                             HdrFormat.DOVI_PROFILE_7
                                                 .rangeTypeNames(newConfig.jellyfinTenEleven)
                                                 .let(::addAll)
@@ -93,5 +112,6 @@ data class DeviceProfileConfiguration(
     val maxBitrate: Int,
     val overrides: PlaybackOverrides,
     val experimental: ExperimentalPreferences,
+    val profile7Handling: Profile7Handling,
     val jellyfinTenEleven: Boolean,
 )

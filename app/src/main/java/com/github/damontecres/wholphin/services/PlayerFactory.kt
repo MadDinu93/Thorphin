@@ -35,10 +35,14 @@ import com.github.damontecres.wholphin.preferences.get
 import com.github.damontecres.wholphin.services.hilt.AuthOkHttpClient
 import com.github.damontecres.wholphin.util.BitstreamFilter
 import com.github.damontecres.wholphin.util.BitstreamFilteringCodecAdapterFactory
+import com.github.damontecres.wholphin.util.DolbyVisionBaseLayerFilter
+import com.github.damontecres.wholphin.util.DolbyVisionFirstVideoRenderer
 import com.github.damontecres.wholphin.util.DolbyVisionProfile7Conversion
 import com.github.damontecres.wholphin.util.DolbyVisionProfile7ExtractorsFactory
 import com.github.damontecres.wholphin.util.DolbyVisionProfile7Filter
 import com.github.damontecres.wholphin.util.Hdr10PlusMaskingFilter
+import com.github.damontecres.wholphin.util.Profile7Handling
+import com.github.damontecres.wholphin.util.Profile7Support
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -102,16 +106,14 @@ class PlayerFactory
                         val preferDolbyVision =
                             appPreferences.experimentalPreferences
                                 .get { preferDolbyVisionOverHdr10Plus } ?: false
-                        val convertDolbyVisionProfile7 =
-                            DolbyVisionProfile7Conversion.isWanted(
-                                appPreferences.experimentalPreferences,
-                                deviceProfileService.mediaCodecCapabilitiesTest,
-                            )
+                        val profile7Support = deviceProfileService.dolbyVisionProfile7Support()
+                        val profile7Handling = deviceProfileService.dolbyVisionProfile7Handling(appPreferences.experimentalPreferences)
                         Timber.v(
-                            "extensions=%s, assPlaybackMode=%s, convertDolbyVisionProfile7=%s",
+                            "extensions=%s, assPlaybackMode=%s, profile 7 support=%s, handling=%s",
                             extensions,
                             prefs.overrides.assPlaybackMode,
-                            convertDolbyVisionProfile7,
+                            profile7Support,
+                            profile7Handling,
                         )
                         val rendererMode =
                             when (extensions) {
@@ -126,13 +128,16 @@ class PlayerFactory
                         // Applied outermost so that a profile 7 track is advertised as 8.1 whichever
                         // extractor, media3's own or libass's Matroska replacement, produced it
                         fun ExtractorsFactory.forDolbyVision(): ExtractorsFactory =
-                            if (convertDolbyVisionProfile7) DolbyVisionProfile7ExtractorsFactory(this) else this
+                            if (profile7Handling != Profile7Handling.UNTOUCHED) DolbyVisionProfile7ExtractorsFactory(this) else this
                         var renderersFactory: RenderersFactory =
                             WholphinRenderersFactory(
                                 context,
                                 decodeAv1,
                                 preferDolbyVision,
-                                convertDolbyVisionProfile7,
+                                profile7Handling,
+                                preferDolbyVisionDecoder =
+                                    profile7Handling == Profile7Handling.CONVERT &&
+                                        profile7Support == Profile7Support.UNCONFIRMED,
                             ).setEnableDecoderFallback(true)
                                 .setExtensionRendererMode(rendererMode)
 
@@ -313,7 +318,8 @@ class WholphinRenderersFactory(
     context: Context,
     private val av1Enabled: Boolean,
     private val preferDolbyVisionOverHdr10Plus: Boolean = false,
-    private val convertDolbyVisionProfile7: Boolean = false,
+    private val profile7Handling: Profile7Handling = Profile7Handling.UNTOUCHED,
+    private val preferDolbyVisionDecoder: Boolean = false,
 ) : DefaultRenderersFactory(context) {
     @OptIn(ExperimentalApi::class)
     override fun buildVideoRenderers(
@@ -330,12 +336,16 @@ class WholphinRenderersFactory(
         // has to walk what is left of it
         val bitstreamFilters =
             buildList<BitstreamFilter> {
-                if (convertDolbyVisionProfile7) add(DolbyVisionProfile7Filter())
+                if (profile7Handling == Profile7Handling.CONVERT) add(DolbyVisionProfile7Filter())
                 if (preferDolbyVisionOverHdr10Plus) add(Hdr10PlusMaskingFilter())
             }
+        val hevcFallbackFilters =
+            buildList<BitstreamFilter> {
+                if (profile7Handling != Profile7Handling.UNTOUCHED) add(DolbyVisionBaseLayerFilter())
+            }
         val videoCodecAdapterFactory =
-            if (bitstreamFilters.isNotEmpty()) {
-                BitstreamFilteringCodecAdapterFactory(codecAdapterFactory, bitstreamFilters)
+            if (bitstreamFilters.isNotEmpty() || hevcFallbackFilters.isNotEmpty()) {
+                BitstreamFilteringCodecAdapterFactory(codecAdapterFactory, bitstreamFilters, hevcFallbackFilters)
             } else {
                 codecAdapterFactory
             }
@@ -357,7 +367,9 @@ class WholphinRenderersFactory(
                     false,
                 )
         }
-        out.add(videoRendererBuilder.build())
+        out.add(
+            if (preferDolbyVisionDecoder) DolbyVisionFirstVideoRenderer(videoRendererBuilder) else videoRendererBuilder.build(),
+        )
 
         if (extensionRendererMode == EXTENSION_RENDERER_MODE_OFF) {
             return
