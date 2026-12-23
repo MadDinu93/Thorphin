@@ -921,4 +921,27 @@
     <string name="error_server_unreachable">Serverul nu răspunde. Verifică dacă e pornit și dacă televizorul are internet.</string>
     <string name="error_file_unavailable">Fișierul video nu este disponibil acum.</string>
     <string name="error_not_supported_by_tv">Televizorul nu poate reda această versiune. Poate merge alta.</string>
+    <string name="tv_test">Testează televizorul</string>
+    <string name="tv_test_summary">Ce suportă și ce setări i se potrivesc</string>
+    <string name="tv_test_picture">Imagine</string>
+    <string name="tv_test_sound">Sunet</string>
+    <string name="tv_test_disc_dolby_vision">Dolby Vision de pe 4K Blu-ray</string>
+    <string name="tv_test_supported">Suportat</string>
+    <string name="tv_test_not_supported">Nesuportat</string>
+    <string name="tv_test_recommended">Setări recomandate</string>
+    <string name="tv_test_all_good">Totul e setat bine pentru acest televizor.</string>
+    <string name="tv_test_apply_all">Aplică toate</string>
+    <string name="tv_test_sound_note">Formatele de sunet sunt cele trimise către un soundbar sau receiver. Cele nebifate se aud și ele, televizorul le transformă în sunet obișnuit.</string>
+    <string name="tv_test_use_exoplayer">Folosește playerul standard</string>
+    <string name="tv_test_use_exoplayer_reason">Playerul MPV și cele externe pot să nu afișeze Dolby Vision</string>
+    <string name="tv_test_convert_profile_7">Convertește Dolby Vision de pe 4K Blu-ray</string>
+    <string name="tv_test_convert_profile_7_reason">Televizorul îl poate afișa ca Dolby Vision doar după conversie</string>
+    <string name="tv_test_refresh_rate">Potrivește ecranul cu ritmul filmelor</string>
+    <string name="tv_test_refresh_rate_reason">Mișcare mai fluidă; ecranul se face negru o clipă la pornirea filmului</string>
+    <string name="tv_test_resolution">Permite rezoluția 4K completă</string>
+    <string name="tv_test_resolution_reason">Rezoluția este limitată, dar televizorul poate afișa 4K</string>
+    <string name="tv_test_surround">Păstrează sunetul surround</string>
+    <string name="tv_test_surround_reason">Sunetul e redus la stereo, dar sistemul tău audio suportă surround</string>
+    <string name="tv_test_dolby_digital">Activează Dolby Digital</string>
+    <string name="tv_test_dolby_digital_reason">Sistemul tău audio îl suportă</string>
 </resources>

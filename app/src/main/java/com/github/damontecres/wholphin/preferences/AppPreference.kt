@@ -16,12 +16,12 @@ import com.github.damontecres.wholphin.ui.preferences.InlinePreferencePage
 import com.github.damontecres.wholphin.ui.preferences.PreferenceGroup
 import com.github.damontecres.wholphin.ui.preferences.PreferenceScreenOption
 import com.github.damontecres.wholphin.ui.preferences.PreferenceValidation
+import com.github.damontecres.wholphin.ui.theme.ThemeColorChoices
 import com.github.damontecres.wholphin.util.DebugLogTree
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import com.github.damontecres.wholphin.ui.theme.ThemeColorChoices
 
 /**
  * A preference that can be stored in [AppPreferences].
@@ -1161,6 +1161,13 @@ sealed interface AppPreference<Pref, T> {
                 destination = Destination.Settings(PreferenceScreenOption.EXO_PLAYER),
             )
 
+        val TestTv =
+            AppDestinationPreference<AppPreferences>(
+                title = R.string.tv_test,
+                destination = Destination.TvTest,
+                summary = R.string.tv_test_summary,
+            )
+
         val MpvSettings =
             AppDestinationPreference<AppPreferences>(
                 title = R.string.mpv_options,
@@ -1538,6 +1545,7 @@ val basicPreferences =
                 title = R.string.settings_quality_player,
                 preferences =
                     listOf(
+                        AppPreference.TestTv,
                         AppPreference.MaxResolutionPref,
                         AppPreference.MaxBitrate,
                         AppPreference.RefreshRateSwitching,

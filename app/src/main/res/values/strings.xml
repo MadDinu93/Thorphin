@@ -1197,4 +1197,27 @@
     <string name="error_server_unreachable">Can\'t reach the server. Check that it is on and that the TV is connected to the internet.</string>
     <string name="error_file_unavailable">The video file is not available right now.</string>
     <string name="error_not_supported_by_tv">This TV can\'t play this version. Another version may work.</string>
+    <string name="tv_test">Test this TV</string>
+    <string name="tv_test_summary">What it supports, and which settings suit it best</string>
+    <string name="tv_test_picture">Picture</string>
+    <string name="tv_test_sound">Sound</string>
+    <string name="tv_test_disc_dolby_vision">Dolby Vision from 4K Blu-ray</string>
+    <string name="tv_test_supported">Supported</string>
+    <string name="tv_test_not_supported">Not supported</string>
+    <string name="tv_test_recommended">Recommended settings</string>
+    <string name="tv_test_all_good">Everything is set up well for this TV.</string>
+    <string name="tv_test_apply_all">Apply all</string>
+    <string name="tv_test_sound_note">The sound formats are the ones sent on to a soundbar or receiver. Formats without a check mark still play, the TV turns them into regular sound.</string>
+    <string name="tv_test_use_exoplayer">Use the standard player</string>
+    <string name="tv_test_use_exoplayer_reason">The MPV player and external players may not show Dolby Vision</string>
+    <string name="tv_test_convert_profile_7">Convert Dolby Vision from 4K Blu-ray</string>
+    <string name="tv_test_convert_profile_7_reason">This TV can only show it as Dolby Vision after a conversion</string>
+    <string name="tv_test_refresh_rate">Match the frame rate of films</string>
+    <string name="tv_test_refresh_rate_reason">Smoother motion; the screen goes black for a moment when a film starts</string>
+    <string name="tv_test_resolution">Allow full 4K resolution</string>
+    <string name="tv_test_resolution_reason">The resolution is limited, but this TV can show 4K</string>
+    <string name="tv_test_surround">Keep surround sound</string>
+    <string name="tv_test_surround_reason">Sound is mixed down to stereo, but your sound system supports surround</string>
+    <string name="tv_test_dolby_digital">Turn on Dolby Digital</string>
+    <string name="tv_test_dolby_digital_reason">Your sound system supports it</string>
 </resources>

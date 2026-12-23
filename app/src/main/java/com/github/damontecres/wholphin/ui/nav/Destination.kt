@@ -198,4 +198,7 @@ sealed class Destination(
 
     @Serializable
     data object Debug : Destination(true)
+
+    @Serializable
+    data object TvTest : Destination(true)
 }

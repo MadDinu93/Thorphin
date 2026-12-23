@@ -148,9 +148,19 @@ fun displaySupportsDolbyVision(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
         return true
     }
+    return displayHdrTypes(context).contains(Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION)
+}
+
+/**
+ * The HDR formats the display accepts, as the `HDR_TYPE` constants of [Display.HdrCapabilities]
+ */
+fun displayHdrTypes(context: Context): List<Int> {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+        return emptyList()
+    }
     val display = context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
 
     @Suppress("DEPRECATION")
-    val hdrTypes = display?.takeIf { it.isHdr }?.hdrCapabilities?.supportedHdrTypes ?: return false
-    return hdrTypes.contains(Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION)
+    val hdrTypes = display?.takeIf { it.isHdr }?.hdrCapabilities?.supportedHdrTypes
+    return hdrTypes?.toList().orEmpty()
 }
