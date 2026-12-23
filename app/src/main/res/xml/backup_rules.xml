@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Thorphin: the database and the shared preferences hold the servers, users and their access tokens. The key that
+     encrypts the tokens never leaves the device, so they would be of no use on another one. The app settings are kept. -->
+<full-backup-content>
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+</full-backup-content>
