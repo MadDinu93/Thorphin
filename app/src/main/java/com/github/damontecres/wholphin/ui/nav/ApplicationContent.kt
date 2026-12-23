@@ -1,8 +1,5 @@
 package com.github.damontecres.wholphin.ui.nav
 
-import com.github.damontecres.wholphin.ui.theme.isLiquid
-import com.github.damontecres.wholphin.preferences.BackdropStyle
-import com.github.damontecres.wholphin.preferences.HomeScreenStyle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -10,10 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntry
@@ -23,20 +20,24 @@ import androidx.tv.material3.DrawerValue
 import androidx.tv.material3.rememberDrawerState
 import com.github.damontecres.wholphin.data.model.JellyfinServer
 import com.github.damontecres.wholphin.data.model.JellyfinUser
+import com.github.damontecres.wholphin.preferences.BackdropStyle
+import com.github.damontecres.wholphin.preferences.HomeScreenStyle
 import com.github.damontecres.wholphin.preferences.UserPreferences
+import com.github.damontecres.wholphin.preferences.activeHomeScreenStyle
 import com.github.damontecres.wholphin.services.BackdropService
 import com.github.damontecres.wholphin.services.HeroTrailerService
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.ThemeSongPlayer
 import com.github.damontecres.wholphin.ui.cards.LocalCardProgressStyle
 import com.github.damontecres.wholphin.ui.cards.LocalShowCardInfo
-import com.github.damontecres.wholphin.ui.preferences.PreferenceScreenOption
-import com.github.damontecres.wholphin.ui.theme.isAlternative
-import com.github.damontecres.wholphin.ui.theme.LiquidColors
-import com.github.damontecres.wholphin.ui.theme.palette
-import com.github.damontecres.wholphin.ui.theme.LocalHomeScreenStyle
 import com.github.damontecres.wholphin.ui.components.ErrorMessage
 import com.github.damontecres.wholphin.ui.launchIO
+import com.github.damontecres.wholphin.ui.preferences.PreferenceScreenOption
+import com.github.damontecres.wholphin.ui.theme.LiquidColors
+import com.github.damontecres.wholphin.ui.theme.LocalHomeScreenStyle
+import com.github.damontecres.wholphin.ui.theme.isAlternative
+import com.github.damontecres.wholphin.ui.theme.isLiquid
+import com.github.damontecres.wholphin.ui.theme.palette
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
@@ -75,7 +76,7 @@ fun ApplicationContent(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     // Thorphin: the Alternative UI has its own neutrals and every style takes the accent of "Theme colors", written
     // before any page reads them
-    val homeScreenStyle = preferences.appPreferences.interfacePreferences.homeScreenStyle
+    val homeScreenStyle = preferences.appPreferences.interfacePreferences.activeHomeScreenStyle
     homeScreenStyle.isAlternative.let {
         if (LiquidColors.alternative != it) LiquidColors.alternative = it
     }
@@ -89,7 +90,7 @@ fun ApplicationContent(
         // Thorphin: the Modern and Squared designs have a neutral black background, the colors taken from the
         // picture would tint it purple and blue
         val backdropStyle =
-            if (preferences.appPreferences.interfacePreferences.homeScreenStyle.isLiquid &&
+            if (homeScreenStyle.isLiquid &&
                 (chosenBackdropStyle == BackdropStyle.BACKDROP_DYNAMIC_COLOR || chosenBackdropStyle == BackdropStyle.UNRECOGNIZED)
             ) {
                 BackdropStyle.BACKDROP_IMAGE_ONLY
@@ -117,7 +118,7 @@ fun ApplicationContent(
             LocalHeroTrailerArea provides heroTrailerArea,
             LocalCardProgressStyle provides preferences.appPreferences.interfacePreferences.cardProgressStyle,
             LocalShowCardInfo provides !preferences.appPreferences.interfacePreferences.hideCardInfo,
-            LocalHomeScreenStyle provides preferences.appPreferences.interfacePreferences.homeScreenStyle,
+            LocalHomeScreenStyle provides homeScreenStyle,
         ) {
             NavDisplay(
                 backStack = navigationManager.backStack,

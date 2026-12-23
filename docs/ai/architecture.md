@@ -64,6 +64,10 @@ On user change, `UserSwitchListener` sets locale and loads home settings (server
 | Disk cache *(fork)* | Last home rows per server+user | `HomeRowsCache` → `cacheDir/home_rows/` |
 | In-memory caches | Libraries (30 s, *fork*), trailers/themes per item (*fork*), suggestions, filter options | respective services |
 
+Access tokens are stored encrypted with a key of the device (`EncryptedString`). The database and shared preferences are
+excluded from Android backup and device transfer (`res/xml/backup_rules.xml`, `data_extraction_rules.xml`) *(fork)*: the
+key does not move along, so a restored copy could not sign in.
+
 How to add a setting: [DEVELOPMENT.md](../../DEVELOPMENT.md) ("How to add a new app setting").
 
 ## Background work

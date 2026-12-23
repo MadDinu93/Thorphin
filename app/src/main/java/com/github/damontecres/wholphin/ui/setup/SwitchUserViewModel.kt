@@ -184,7 +184,7 @@ class SwitchUserViewModel
                 } catch (ex: Exception) {
                     Timber.e(ex, "Error logging in user")
                     if (ex is InvalidStatusException && ex.status == 401) {
-                        _state.update { it.copy(switchUserState = LoadingState.Error("Invalid username or password")) }
+                        _state.update { it.copy(switchUserState = LoadingState.Error(context.getString(R.string.sign_in_wrong))) }
                     } else {
                         setError("Error during login", ex)
                     }

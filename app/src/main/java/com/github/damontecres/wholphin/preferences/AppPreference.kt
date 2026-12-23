@@ -589,6 +589,26 @@ sealed interface AppPreference<Pref, T> {
                 summaryOff = R.string.disabled,
             )
 
+        val SimpleMode =
+            AppSwitchPreference<AppPreferences>(
+                title = R.string.simple_mode,
+                defaultValue = true,
+                getter = { it.interfacePreferences.simpleMode },
+                setter = { prefs, value ->
+                    prefs.updateInterfacePreferences { simpleMode = value }
+                },
+                summaryOn = R.string.simple_mode_summary_on,
+                summaryOff = R.string.simple_mode_summary_off,
+            )
+
+        /** From the short list of settings of the Simple mode to all of them */
+        val AllSettings =
+            AppDestinationPreference<AppPreferences>(
+                title = R.string.advanced_settings,
+                destination = Destination.Settings(PreferenceScreenOption.ADVANCED),
+                summary = R.string.advanced_settings_summary,
+            )
+
         val ThemeColors =
             AppChoicePreference<AppPreferences, AppThemeColors>(
                 title = R.string.app_theme,
@@ -1458,6 +1478,7 @@ val basicPreferences =
                 title = R.string.settings_appearance,
                 preferences =
                     listOf(
+                        AppPreference.SimpleMode,
                         AppPreference.ThemeColors,
                         AppPreference.HomeScreenStylePref,
                         AppPreference.TopBarStylePref,
@@ -1629,6 +1650,44 @@ val basicPreferences =
             ),
         )
     }
+
+/** Thorphin: the settings of the Simple mode, the rest is behind [AppPreference.AllSettings] */
+val simplePreferences =
+    listOf(
+        PreferenceGroup(
+            title = R.string.settings_appearance,
+            preferences =
+                listOf(
+                    AppPreference.SimpleMode,
+                    AppPreference.ThemeColors,
+                    AppPreference.UserInterfaceLanguage,
+                ),
+        ),
+        PreferenceGroup(
+            title = R.string.audio_and_subtitles,
+            preferences = listOf(AppPreference.SubtitleStyle),
+            inlinePage = InlinePreferencePage.USER_PROFILE,
+        ),
+        PreferenceGroup(
+            title = R.string.playback,
+            preferences =
+                listOf(
+                    AppPreference.AutoPlayNextUp,
+                    AppPreference.SkipIntros,
+                    AppPreference.HeroTrailer,
+                    AppPreference.TestTv,
+                ),
+        ),
+        PreferenceGroup(
+            title = R.string.settings_system,
+            preferences =
+                buildList {
+                    if (UpdateChecker.ACTIVE) add(AppPreference.Update)
+                    add(AppPreference.InstalledVersion)
+                    add(AppPreference.AllSettings)
+                },
+        ),
+    )
 
 val liveTvPreferences =
     listOf(

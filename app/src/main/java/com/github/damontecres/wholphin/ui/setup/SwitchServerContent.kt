@@ -34,6 +34,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +80,7 @@ import timber.log.Timber
 fun SwitchServerContent(
     modifier: Modifier = Modifier,
     viewModel: SwitchServerViewModel = hiltViewModel(),
+    addFirstServer: Boolean = false,
 ) {
     val state by viewModel.state.collectAsState()
     LaunchedEffect(Unit) {
@@ -92,7 +94,7 @@ fun SwitchServerContent(
         LoadingState.Pending,
         -> LoadingPage(modifier)
 
-        LoadingState.Success -> SwitchServerContentInternal(state, viewModel, modifier)
+        LoadingState.Success -> SwitchServerContentInternal(state, viewModel, modifier, addFirstServer)
     }
 }
 
@@ -101,11 +103,13 @@ private fun SwitchServerContentInternal(
     state: SwitchServerState,
     viewModel: SwitchServerViewModel,
     modifier: Modifier = Modifier,
+    addFirstServer: Boolean = false,
 ) {
     val resources = LocalResources.current
     val focusRequesters =
         remember(state.servers.size) { List(state.servers.size + 1) { FocusRequester() } }
-    var showAddServer by remember { mutableStateOf(false) }
+    // Thorphin: without a server there is nothing to select, so it starts looking for one right away
+    var showAddServer by rememberSaveable { mutableStateOf(addFirstServer && state.servers.isEmpty()) }
     var showDeleteDialog by remember { mutableStateOf<JellyfinServer?>(null) }
     var focusedIndex by rememberInt(0)
     Box(

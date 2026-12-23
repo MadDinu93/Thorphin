@@ -21,7 +21,9 @@ wrapper (`./gradlew`, or `gradlew.bat` on Windows). The Gradle root project is s
 
 ## Versioning *(fork)*
 
-`versionCode` = `git rev-list --count HEAD`; `versionName` from `git describe --tags --long --match=v*`. A shallow
+`versionCode` = `git rev-list --count HEAD`; `versionName` from
+`git describe --first-parent --tags --long --match=v*` (without `--first-parent` a merged Wholphin tag would set the
+version back). A shallow
 clone or missing tags change both. `HomeRowsCache` discards its cache when `versionCode` changes.
 
 Thorphin continues the upstream number line instead of restarting at 0.x: the first fork release is `v1.1.0` (on top
@@ -49,7 +51,7 @@ Validated during the documentation audit (2026-10-29): the unit-test command abo
 - Unit tests: `app/src/test/java/com/github/damontecres/wholphin/` (Robolectric, MockK, Hilt testing; `ui/TestModule.kt`
   provides fakes). Fork-added: `util/DolbyVisionProfile7{Conversion,ExtractorsFactory,Filter}Test.kt`.
 - Instrumented: `app/src/androidTest/...` (`WholphinTestRunner`), need a device.
-- No tests exist for the fork's UI, trailers, home cache or PlaybackInfo stream matching.
+- The fork's UI is only covered by `SimpleModeUiTest`; trailers playing, the add-on and most screens have no tests.
 - Room migrations: `TestDbMigrations` uses exported schemas in `app/schemas/` (v42 is the fork's).
 
 ## Native extensions

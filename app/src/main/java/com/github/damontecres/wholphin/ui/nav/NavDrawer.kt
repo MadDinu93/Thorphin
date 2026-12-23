@@ -73,6 +73,7 @@ import com.github.damontecres.wholphin.data.model.JellyfinUser
 import com.github.damontecres.wholphin.preferences.AppThemeColors
 import com.github.damontecres.wholphin.preferences.NavigationStyle
 import com.github.damontecres.wholphin.preferences.UserPreferences
+import com.github.damontecres.wholphin.preferences.activeHomeScreenStyle
 import com.github.damontecres.wholphin.services.BackdropService
 import com.github.damontecres.wholphin.services.MusicService
 import com.github.damontecres.wholphin.services.NavDrawerService
@@ -87,9 +88,10 @@ import com.github.damontecres.wholphin.ui.launchDefault
 import com.github.damontecres.wholphin.ui.preferences.PreferenceScreenOption
 import com.github.damontecres.wholphin.ui.setup.UserIconCardImage
 import com.github.damontecres.wholphin.ui.spacedByWithFooter
-import com.github.damontecres.wholphin.ui.theme.isAlternative
 import com.github.damontecres.wholphin.ui.theme.LocalTheme
+import com.github.damontecres.wholphin.ui.theme.isAlternative
 import com.github.damontecres.wholphin.ui.theme.isMonochrome
+import com.github.damontecres.wholphin.ui.theme.isSimple
 import com.github.damontecres.wholphin.ui.toServerString
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -182,7 +184,10 @@ class NavDrawerViewModel
                         }
                     }
                 val librariesIndex = asDestinations.indexOf(Destination.Libraries)
-                val libraryIds = serviceState.value.allLibraries.map { it.itemId }.toSet()
+                val libraryIds =
+                    serviceState.value.allLibraries
+                        .map { it.itemId }
+                        .toSet()
 
                 val backstack = navigationManager.backStack.toList().reversed()
                 for (i in 0..<backstack.size) {
@@ -360,7 +365,8 @@ fun NavDrawer(
         ),
 ) {
     // Thorphin: the Alternative UI always uses its own side rail, whatever the navigation style says
-    if (preferences.appPreferences.interfacePreferences.homeScreenStyle.isAlternative) {
+    val homeScreenStyle = preferences.appPreferences.interfacePreferences.activeHomeScreenStyle
+    if (homeScreenStyle.isAlternative) {
         AlternativeNavigation(
             destination = destination,
             preferences = preferences,
@@ -372,7 +378,10 @@ fun NavDrawer(
         )
         return
     }
-    if (preferences.appPreferences.interfacePreferences.navigationStyle != NavigationStyle.NAVIGATION_SIDE_DRAWER) {
+    // Thorphin: the Simple mode always has its own tabs at the top
+    if (homeScreenStyle.isSimple ||
+        preferences.appPreferences.interfacePreferences.navigationStyle != NavigationStyle.NAVIGATION_SIDE_DRAWER
+    ) {
         TopNavigation(
             destination = destination,
             preferences = preferences,

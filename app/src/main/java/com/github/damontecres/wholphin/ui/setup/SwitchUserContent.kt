@@ -46,6 +46,7 @@ import com.github.damontecres.wholphin.ui.components.EditTextBox
 import com.github.damontecres.wholphin.ui.components.ErrorMessage
 import com.github.damontecres.wholphin.ui.components.LoadingPage
 import com.github.damontecres.wholphin.ui.components.TextButton
+import com.github.damontecres.wholphin.ui.components.friendlyErrorMessage
 import com.github.damontecres.wholphin.ui.dimAndBlur
 import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import com.github.damontecres.wholphin.ui.nav.Destination
@@ -235,7 +236,7 @@ fun SwitchUserContent(
                         ) {
                             CircularProgress(Modifier.size(20.dp))
                             Text(
-                                text = "Waiting for Quick Connect code...",
+                                text = stringResource(R.string.quick_connect_waiting),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
@@ -244,14 +245,14 @@ fun SwitchUserContent(
                         }
                     } else if (state.quickConnectStatus != null) {
                         Text(
-                            text = "Use Quick Connect on your device to authenticate to ${server.name ?: server.url}",
+                            text = stringResource(R.string.quick_connect_steps),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Text(
-                            text = state.quickConnectStatus?.code ?: "Failed to get code",
+                            text = state.quickConnectStatus?.code ?: stringResource(R.string.quick_connect_no_code),
                             style = MaterialTheme.typography.displayMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -287,7 +288,7 @@ fun SwitchUserContent(
                         }
                     }
                     Text(
-                        text = "Enter username/password to login to ${server.name ?: server.url}",
+                        text = stringResource(R.string.sign_in_to, server.name ?: server.url),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center,
@@ -363,7 +364,7 @@ fun SwitchUserContent(
                 }
                 if (state.loginAttempts > 2) {
                     Text(
-                        text = "Trouble logging in?",
+                        text = stringResource(R.string.sign_in_trouble),
                         modifier = Modifier.align(Alignment.CenterHorizontally),
                     )
                     TextButton(
@@ -404,6 +405,15 @@ private fun UserStateError(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = modifier,
             ) {
+                // Thorphin: what to do about it comes first
+                // ("signed out" makes no sense while signing in)
+                friendlyErrorMessage(s.exception)?.takeIf { it != R.string.error_signed_out }?.let {
+                    Text(
+                        text = stringResource(it),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    return@Column
+                }
                 s.message?.let {
                     Text(
                         text = it,

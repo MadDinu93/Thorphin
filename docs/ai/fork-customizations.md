@@ -1,13 +1,8 @@
 # Fork customizations
 
-Baseline: upstream Wholphin `upstream/main` = merge-base `0aab8398` ("Update Gradle to v9.8.2 (#2103)",
-2026-10-22). The fork is 24 commits ahead (`git log 0aab8398..HEAD`); one of them (`924209a2`, DV7 bitstream filter)
-is by another author (Sergey K), the rest by MadDinu93. Status relative to `upstream/main` was taken from local refs —
-nothing was fetched, so upstream may have moved since.
-
-Find fork code with `git diff 0aab8398 HEAD --stat`. `// Thorphin:` comments are sparse (only in `app/build.gradle.kts`,
-`HomeSettingsService.kt` and `HomeSettingsViewModel.kt`), so most fork edits in upstream files are only visible in the diff.
-`W/` = `app/src/main/java/com/github/damontecres/wholphin/`.
+Baseline: upstream Wholphin `main` at `993188dd` (merged in `314c13db`, 2026-12). Find fork code with
+`git diff 993188dd HEAD --stat`. Many fork edits in upstream files have a `// Thorphin:` comment, the older ones are only
+visible in the diff. `W/` = `app/src/main/java/com/github/damontecres/wholphin/`.
 
 ## Summary
 
@@ -17,6 +12,11 @@ Find fork code with `git diff 0aab8398 HEAD --stat`. `// Thorphin:` comments are
 | Navigation: top bar + Library page | new + modified | `ui/nav/TopNavBar.kt`, `NavDrawer.kt`, `NavDrawerService.kt`, `ui/detail/LibrariesPage.kt`, `AllItemsPages.kt` | [ui-and-navigation.md](ui-and-navigation.md) |
 | Library folder pages simplified | modified / removed | `CollectionFolderMovie.kt`, `CollectionFolderTv.kt`; deleted `RecommendedMovie.kt`, `RecommendedTvShow.kt` | [ui-and-navigation.md](ui-and-navigation.md) |
 | Hero card, glass theme, cards | new + modified | `ui/main/HomePage.kt`, `ui/components/RecommendedContent.kt`, `ui/cards/*`, `ui/theme/*` | [ui-and-navigation.md](ui-and-navigation.md) |
+| Simple mode + first start questions | new + small hooks | `preferences/SimpleMode.kt`, `ui/nav/SimpleNavigation.kt`, `ui/main/SimpleHome.kt`, `ui/util/SimpleLabels.kt`, `ui/setup/FirstRun.kt`; hooks in `LiquidStyle.kt`, `LiquidHome.kt`, `HomePage.kt`, `TopNavBar.kt`, `NavDrawer.kt`, `PlayButtons.kt`, `VideoStreamDetails.kt`, `SeriesDetails.kt`, `ContextMenu.kt`, `MainContent.kt`, `AppPreference.kt` (`simplePreferences`) | [ui-and-navigation.md](ui-and-navigation.md) |
+| Test this TV | new | `ui/detail/tvtest/`, `Destination.TvTest`, `AppPreference.TestTv` | [ui-and-navigation.md](ui-and-navigation.md) |
+| Errors in plain words | new + modified | `ui/components/FriendlyError.kt`, `ErrorMessage.kt`, `ui/playback/PlaybackErrorPage.kt` | [playback.md](playback.md) |
+| Going on with another version | new + modified | `ui/playback/VersionFailover.kt`, `PlaybackViewModel.kt` | [playback.md](playback.md) |
+| Tokens kept out of backups | new | `res/xml/backup_rules.xml`, `data_extraction_rules.xml`, manifest | [architecture.md](architecture.md) |
 | Two-pane settings, new prefs, style-dependent disabled settings | new + modified | `ui/preferences/PreferencesContent.kt`, `ui/preferences/PreferenceAvailability.kt`, `ComposablePreference.kt`, `SwitchPreference.kt`, `preferences/AppPreference.kt`, proto | [ui-and-navigation.md](ui-and-navigation.md) |
 | Alternative UI (side rail) | new + small hooks | `ui/nav/AlternativeNavigation.kt`, `ui/detail/AlternativeBrowse.kt`, `ui/preferences/AlternativeSettings.kt`; hooks in `NavDrawer.kt`, `LiquidStyle.kt`, `PreferencesContent.kt`, `DestinationContent.kt`, `ApplicationContent.kt` | [ui-and-navigation.md](ui-and-navigation.md) |
 | Alternative UI Minimalist (list layout of the same UI) | new + small hooks | `ui/detail/AlternativeMinimalistBrowse.kt`; hand-over in `AlternativeBrowse.kt`, `isAlternative` in `LiquidStyle.kt`, proto `STYLE_ALTERNATIVE_MINIMALIST` = 4 | [ui-and-navigation.md](ui-and-navigation.md) |
@@ -27,7 +27,7 @@ Find fork code with `git diff 0aab8398 HEAD --stat`. `// Thorphin:` comments are
 | Remux PlaybackInfo streams | new | `ui/playback/PlaybackInfoStreams.kt`, `PlaybackViewModel.kt` | [playback.md](playback.md) |
 | Fallback subtitles & list order | modified | `StreamChoiceService.kt`, `CurrentMediaInfo.kt`, `JellyfinServer.kt` (Room v42), `UserProfileSettings.kt` | [playback.md](playback.md) |
 | Version switch in player, SUB button, debug info | modified | `PlaybackDialog.kt`, `PlaybackControls.kt`, `PlaybackDebugOverlay.kt` | [playback.md](playback.md) |
-| Dolby Vision 7 → 8.1 | new | `util/DolbyVisionProfile7*.kt`, `PlayerFactory.kt`, `DeviceProfileService.kt`, lib `exoplayerhdrutils` | [playback.md](playback.md) |
+| Dolby Vision 7 → 8.1 | new | `util/DolbyVision*.kt`, `util/HevcNalUnits.kt`, `PlayerFactory.kt`, `DeviceProfileService.kt`, lib `exoplayerhdrutils` | [playback.md](playback.md) |
 | Build/release | new + modified | `app/build.gradle.kts`, `:baselineprofile`, `store/` | [build-and-development.md](build-and-development.md) |
 
 ## Details not covered by the feature docs
@@ -41,12 +41,13 @@ Find fork code with `git diff 0aab8398 HEAD --stat`. `// Thorphin:` comments are
 
 ### Settings and data-format changes (merge-sensitive)
 - Proto (`app/src/main/proto/WholphinDataStore.proto`): `AppThemeColors` renumbered — `GLASS = 0` (was `PURPLE = 0`),
-  `PURPLE = 8`, fork colors `LAVENDER = 100`, `AMBER = 101`; new enums `NavigationStyle`, `CardProgressStyle`; `InterfacePreferences` fields 16–24;
-  `PlaybackPreferences.only_preferred_subtitles = 27`; `ExperimentalPreferences.convert_dolby_vision_profile_7 = 6`.
+  `PURPLE = 8`, fork colors `LAVENDER = 100`, `AMBER = 101`; new enums `NavigationStyle`, `CardProgressStyle`; `InterfacePreferences` fields 16-30;
+  `PlaybackPreferences.only_preferred_subtitles = 27`; `ExperimentalPreferences.convert_dolby_vision_profile_7 = 6` and
+  `force_convert_dolby_vision_profile_7 = 100`. Numbering rule: [known-issues.md](known-issues.md).
   Several booleans are deliberately inverted (`disable_hero_trailer`, `hide_card_info`) so the proto3 default (false)
   means "on" without a migration.
 - Room: version 41 → 42 via `AutoMigration(41, 42)` adding `fallbackSubtitleLanguage`.
-- New-install defaults (`AppPreferencesSerializer`, from each preference's `defaultValue`): hero on, experimental
+- New-install defaults (`AppPreferencesSerializer`, from each preference's `defaultValue`): Simple mode and the first start questions on, hero on, experimental
   settings on, DV7 conversion on, prefer Dolby Vision over HDR10+ on.
 
 ### Startup/network parallelism

@@ -72,6 +72,7 @@ import com.github.damontecres.wholphin.ui.components.PersonContextActions
 import com.github.damontecres.wholphin.ui.components.QuickDetails
 import com.github.damontecres.wholphin.ui.components.TitleOrLogo
 import com.github.damontecres.wholphin.ui.components.TrailerButton
+import com.github.damontecres.wholphin.ui.components.favoriteLabel
 import com.github.damontecres.wholphin.ui.data.ItemDetailsDialog
 import com.github.damontecres.wholphin.ui.data.ItemDetailsDialogInfo
 import com.github.damontecres.wholphin.ui.data.rememberAddToPlaylistDialog
@@ -81,6 +82,8 @@ import com.github.damontecres.wholphin.ui.letNotEmpty
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.nav.DetailsTrailer
 import com.github.damontecres.wholphin.ui.rememberInt
+import com.github.damontecres.wholphin.ui.theme.LocalHomeScreenStyle
+import com.github.damontecres.wholphin.ui.theme.isSimple
 import com.github.damontecres.wholphin.ui.util.ResStringProvider
 import com.github.damontecres.wholphin.util.DataLoadingState
 import com.github.damontecres.wholphin.util.DiscoverRequestType
@@ -368,6 +371,7 @@ fun SeriesDetailsContent(
                                 .bringIntoViewRequester(bringIntoViewRequester)
                                 .padding(top = HeaderUtils.topPadding, bottom = 16.dp),
                     )
+                    val simple = LocalHomeScreenStyle.current.isSimple
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         modifier =
@@ -397,22 +401,25 @@ fun SeriesDetailsContent(
                                         }
                                     },
                         )
-                        ExpandableFaButton(
-                            title = R.string.shuffle,
-                            iconStringRes = R.string.fa_shuffle,
-                            onClick = {
-                                position = HEADER_ROW
-                                playOnClick.invoke(true)
-                            },
-                            modifier =
-                                Modifier.onFocusChanged {
-                                    if (it.isFocused) {
-                                        scope.launch(ExceptionHandler()) {
-                                            bringIntoViewRequester.bringIntoView()
-                                        }
-                                    }
+                        // Thorphin: with labels on all of them, only the common ones fit in the Simple mode
+                        if (!simple) {
+                            ExpandableFaButton(
+                                title = R.string.shuffle,
+                                iconStringRes = R.string.fa_shuffle,
+                                onClick = {
+                                    position = HEADER_ROW
+                                    playOnClick.invoke(true)
                                 },
-                        )
+                                modifier =
+                                    Modifier.onFocusChanged {
+                                        if (it.isFocused) {
+                                            scope.launch(ExceptionHandler()) {
+                                                bringIntoViewRequester.bringIntoView()
+                                            }
+                                        }
+                                    },
+                            )
+                        }
                         ExpandableFaButton(
                             title = if (played) R.string.mark_unwatched else R.string.mark_watched,
                             iconStringRes = if (played) R.string.fa_eye else R.string.fa_eye_slash,
@@ -427,7 +434,7 @@ fun SeriesDetailsContent(
                                 },
                         )
                         ExpandableFaButton(
-                            title = if (favorite) R.string.remove_favorite else R.string.add_favorite,
+                            title = favoriteLabel(favorite),
                             iconStringRes = R.string.fa_heart,
                             onClick = favoriteOnClick,
                             iconColor = if (favorite) Color.Red else Color.Unspecified,
@@ -440,19 +447,21 @@ fun SeriesDetailsContent(
                                     }
                                 },
                         )
-                        TrailerButton(
-                            trailers = trailers,
-                            trailerOnClick = trailerOnClick,
-                            modifier =
-                                Modifier.onFocusChanged {
-                                    if (it.isFocused) {
-                                        scope.launch(ExceptionHandler()) {
-                                            bringIntoViewRequester.bringIntoView()
+                        if (!simple || trailers.isNotEmpty()) {
+                            TrailerButton(
+                                trailers = trailers,
+                                trailerOnClick = trailerOnClick,
+                                modifier =
+                                    Modifier.onFocusChanged {
+                                        if (it.isFocused) {
+                                            scope.launch(ExceptionHandler()) {
+                                                bringIntoViewRequester.bringIntoView()
+                                            }
                                         }
-                                    }
-                                },
-                        )
-                        if (canDelete) {
+                                    },
+                            )
+                        }
+                        if (canDelete && !simple) {
                             DeleteButton(
                                 title = series.title ?: "",
                                 onConfirmDelete = {

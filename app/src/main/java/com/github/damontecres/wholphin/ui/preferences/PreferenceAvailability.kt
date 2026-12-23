@@ -7,6 +7,7 @@ import com.github.damontecres.wholphin.preferences.AppPreferences
 import com.github.damontecres.wholphin.preferences.ExperimentalPreference
 import com.github.damontecres.wholphin.preferences.HomeScreenStyle
 import com.github.damontecres.wholphin.preferences.NavigationStyle
+import com.github.damontecres.wholphin.preferences.activeHomeScreenStyle
 import com.github.damontecres.wholphin.ui.theme.isAlternative
 import com.github.damontecres.wholphin.ui.theme.isLiquid
 import com.github.damontecres.wholphin.ui.theme.isMinimalist
@@ -25,7 +26,8 @@ fun preferenceDisabledReason(
     profile7Support: Profile7Support? = null,
 ): Int? {
     val ui = prefs.interfacePreferences
-    val style = ui.homeScreenStyle
+    val style = ui.activeHomeScreenStyle
+    if (ui.simpleMode && pref in replacedBySimpleMode) return R.string.simple_mode_replaces
     return when (pref) {
         // The Alternative UI always has its side rail
         AppPreference.NavigationStylePref -> {
@@ -94,7 +96,7 @@ fun preferencePartialNote(
     prefs: AppPreferences,
 ): Int? {
     val ui = prefs.interfacePreferences
-    val style = ui.homeScreenStyle
+    val style = ui.activeHomeScreenStyle
     return when (pref) {
         AppPreference.CardProgressStylePref,
         AppPreference.CardInfo,
@@ -125,4 +127,16 @@ fun preferencePartialNote(
             null
         }
     }
+}
+
+/** The settings for the parts of the app that have their own look in the Simple mode */
+private val replacedBySimpleMode: Set<AppPreference<AppPreferences, *>> by lazy {
+    setOf(
+        AppPreference.HomeScreenStylePref,
+        AppPreference.TopBarStylePref,
+        AppPreference.NavigationStylePref,
+        AppPreference.UserPinnedNavDrawerItems,
+        AppPreference.ShowHomeHero,
+        AppPreference.CardTrailers,
+    )
 }

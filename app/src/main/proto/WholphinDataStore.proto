@@ -149,6 +149,8 @@ enum HomeScreenStyle{
   STYLE_ALTERNATIVE = 3;
   STYLE_ALTERNATIVE_MINIMALIST = 4;
   STYLE_ALTERNATIVE_MINIMALIST_CARDS = 5;
+  // The look of the Simple mode, never stored: simple_mode turns it on over the chosen style
+  STYLE_SIMPLE = 6;
 }
 
 // The look of the top navigation bar, independent of the home screen style
@@ -271,6 +273,10 @@ message InterfacePreferences {
   int32 details_text_scale = 27;
   // The title and details on the hero card of the Alternative UI Minimalist disappear while its trailer plays instead of fading
   bool hide_details_during_trailer = 28;
+  // On for new installs, see AppPreferencesSerializer. Existing ones keep their look.
+  bool simple_mode = 29;
+  // The next question of the first start, see FirstRunStep. 0 (all answered) on existing installs.
+  int32 first_run_step = 30;
 
   // Thorphin: Wholphin fields that came after the ones above, numbered by their Wholphin number + 100, since
   // 16-28 are taken here on existing installs

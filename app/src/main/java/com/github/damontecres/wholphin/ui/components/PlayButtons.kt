@@ -60,8 +60,10 @@ import com.github.damontecres.wholphin.ui.PreviewTvSpec
 import com.github.damontecres.wholphin.ui.data.ChooseVersionParams
 import com.github.damontecres.wholphin.ui.data.SortAndDirection
 import com.github.damontecres.wholphin.ui.ifElse
+import com.github.damontecres.wholphin.ui.theme.LocalHomeScreenStyle
 import com.github.damontecres.wholphin.ui.theme.PreviewInteractionSource
 import com.github.damontecres.wholphin.ui.theme.WholphinTheme
+import com.github.damontecres.wholphin.ui.theme.isSimple
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
@@ -91,6 +93,8 @@ fun ExpandablePlayButtons(
     modifier: Modifier = Modifier,
 ) {
     val resources = LocalResources.current
+    // Thorphin: every button has its label in the Simple mode, so only the common ones are here. The rest is in More.
+    val simple = LocalHomeScreenStyle.current.isSimple
     val firstFocus = remember { FocusRequester() }
     val restartInteractionSource = remember { MutableInteractionSource() }
     val restartButtonFocused by restartInteractionSource.collectIsFocusedAsState()
@@ -137,7 +141,7 @@ fun ExpandablePlayButtons(
             }
         }
 
-        if (chooseVersionParams != null && chooseVersionParams.mediaSources.size > 1) {
+        if (!simple && chooseVersionParams != null && chooseVersionParams.mediaSources.size > 1) {
             item {
                 ExpandableFaButton(
                     title = R.string.version,
@@ -162,19 +166,21 @@ fun ExpandablePlayButtons(
         }
 
         // Watched button
-        item("watched") {
-            ExpandableFaButton(
-                title = if (watched) R.string.mark_unwatched else R.string.mark_watched,
-                iconStringRes = if (watched) R.string.fa_eye else R.string.fa_eye_slash,
-                onClick = watchOnClick,
-                modifier = Modifier.onFocusChanged(buttonOnFocusChanged),
-            )
+        if (!simple) {
+            item("watched") {
+                ExpandableFaButton(
+                    title = if (watched) R.string.mark_unwatched else R.string.mark_watched,
+                    iconStringRes = if (watched) R.string.fa_eye else R.string.fa_eye_slash,
+                    onClick = watchOnClick,
+                    modifier = Modifier.onFocusChanged(buttonOnFocusChanged),
+                )
+            }
         }
 
         // Favorite button
         item("favorite") {
             ExpandableFaButton(
-                title = if (favorite) R.string.remove_favorite else R.string.add_favorite,
+                title = favoriteLabel(favorite),
                 iconStringRes = R.string.fa_heart,
                 onClick = favoriteOnClick,
                 iconColor = if (favorite) Color.Red else Color.Unspecified,
@@ -182,7 +188,7 @@ fun ExpandablePlayButtons(
             )
         }
 
-        if (trailers != null) {
+        if (trailers != null && !(simple && trailers.isEmpty())) {
             item("trailers") {
                 TrailerButton(
                     trailers = trailers,
@@ -191,7 +197,7 @@ fun ExpandablePlayButtons(
                 )
             }
         }
-        if (canDelete) {
+        if (canDelete && !simple) {
             item("delete") {
                 DeleteButton(
                     title = title,
@@ -228,10 +234,27 @@ fun ExpandablePlayButtons(
 
 val MinButtonSize = 40.dp
 
+/** Thorphin: favorites are "My list" in the Simple mode */
+@StringRes
+@Composable
+fun favoriteLabel(favorite: Boolean): Int = favoriteLabel(favorite, LocalHomeScreenStyle.current.isSimple)
+
+@StringRes
+fun favoriteLabel(
+    favorite: Boolean,
+    simple: Boolean,
+): Int =
+    when {
+        simple && favorite -> R.string.my_list_remove
+        simple -> R.string.my_list_add
+        favorite -> R.string.remove_favorite
+        else -> R.string.add_favorite
+    }
+
 /**
  * An icon button typically used in a row for playing media
  *
- * Only shows the icon until focused when it expands to show the title
+ * Only shows the icon until focused when it expands to show the title. The Simple mode always shows the title.
  */
 @Composable
 fun ExpandablePlayButton(
@@ -323,7 +346,7 @@ fun ExpandablePlayButton(
         ) {
             icon.invoke(this)
         }
-        AnimatedVisibility(isFocused) {
+        AnimatedVisibility(isFocused || LocalHomeScreenStyle.current.isSimple) {
             Spacer(Modifier.size(8.dp))
             Text(
                 text = stringResource(title),
@@ -375,7 +398,7 @@ fun ExpandableFaButton(
                 modifier = Modifier.align(Alignment.Center),
             )
         }
-        AnimatedVisibility(isFocused) {
+        AnimatedVisibility(isFocused || LocalHomeScreenStyle.current.isSimple) {
             Text(
                 text = stringResource(title),
                 style = MaterialTheme.typography.titleSmall,

@@ -1,7 +1,5 @@
 package com.github.damontecres.wholphin.ui.nav
 
-import com.github.damontecres.wholphin.preferences.TopBarStyle
-import com.github.damontecres.wholphin.ui.theme.LiquidColors
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -68,15 +66,20 @@ import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.JellyfinServer
 import com.github.damontecres.wholphin.data.model.JellyfinUser
+import com.github.damontecres.wholphin.preferences.TopBarStyle
 import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.services.SetupDestination
+import com.github.damontecres.wholphin.services.destination
 import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.components.TimeDisplay
 import com.github.damontecres.wholphin.ui.ifElse
-import com.github.damontecres.wholphin.ui.util.LocalClock
 import com.github.damontecres.wholphin.ui.preferences.PreferenceScreenOption
 import com.github.damontecres.wholphin.ui.setup.UserIconCardImage
+import com.github.damontecres.wholphin.ui.theme.LiquidColors
+import com.github.damontecres.wholphin.ui.theme.LocalHomeScreenStyle
+import com.github.damontecres.wholphin.ui.theme.isSimple
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.LocalClock
 
 /**
  * Lets a page tell [TopNavigation] whether it is scrolled to the top, so the bar can get out of the way while browsing
@@ -98,8 +101,7 @@ private val LocalTopBarStyle = compositionLocalOf { TopBarStyle.TOPBAR_CLASSIC }
 private val TopBarStyle.compact: Boolean get() = this != TopBarStyle.TOPBAR_CLASSIC
 
 /** Squared is the Modern bar with square corners */
-private fun TopBarStyle.shape(radius: Dp): Shape =
-    if (this == TopBarStyle.TOPBAR_SQUARED) RoundedCornerShape(radius) else CircleShape
+private fun TopBarStyle.shape(radius: Dp): Shape = if (this == TopBarStyle.TOPBAR_SQUARED) RoundedCornerShape(radius) else CircleShape
 
 /** Vertical space the bar takes above the page content */
 val TopNavBarHeight = 76.dp
@@ -132,8 +134,9 @@ fun TopNavigation(
     val state by viewModel.state.collectAsState()
     val selectedIndex = state.selectedIndex
 
+    val simple = LocalHomeScreenStyle.current.isSimple
     val showBar =
-        remember(destination, serviceState.items, serviceState.allLibraries) {
+        remember(simple, destination, serviceState.items, serviceState.allLibraries) {
             when (destination) {
                 is Destination.Home,
                 is Destination.Search,
@@ -143,14 +146,19 @@ fun TopNavigation(
                 Destination.AllSeries,
                 Destination.Favorites,
                 Destination.Discover,
-                -> true
+                -> {
+                    true
+                }
 
                 // A catalog opened from the Library page
                 is Destination.MediaItem -> {
                     serviceState.allLibraries.any { it.itemId == destination.itemId }
                 }
 
-                else -> serviceState.items.any { it is ServerNavDrawerItem && it.destination == destination }
+                else -> {
+                    serviceState.items.any { it is ServerNavDrawerItem && it.destination == destination } ||
+                        (simple && serviceState.simpleLibraries.any { it.destination() == destination })
+                }
             }
         }
 
@@ -175,7 +183,8 @@ fun TopNavigation(
         focusBar()
     }
 
-    val topBarStyle = preferences.appPreferences.interfacePreferences.topBarStyle
+    val topBarStyle =
+        if (simple) TopBarStyle.TOPBAR_MODERN else preferences.appPreferences.interfacePreferences.topBarStyle
     CompositionLocalProvider(LocalTopBarStyle provides topBarStyle) {
         Box(modifier = modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalTopNavBarState provides if (showBar) barState else null) {
@@ -211,8 +220,12 @@ fun TopNavigation(
                             .graphicsLayer {
                                 alpha = barProgress.value
                                 translationY = -(1f - barProgress.value) * size.height
-                            }.padding(start = TopNavContentHorizontalPadding, end = TopNavContentHorizontalPadding, top = 16.dp, bottom = 8.dp)
-                            .onFocusChanged { barFocused = it.hasFocus }
+                            }.padding(
+                                start = TopNavContentHorizontalPadding,
+                                end = TopNavContentHorizontalPadding,
+                                top = 16.dp,
+                                bottom = 8.dp,
+                            ).onFocusChanged { barFocused = it.hasFocus }
                             .focusGroup()
                             .focusProperties {
                                 onEnter = { focusBar() }
@@ -221,34 +234,34 @@ fun TopNavigation(
                     val userImageUrl = remember(user) { viewModel.getUserImage(user) }
                     val avatarShape = LocalTopBarStyle.current.shape(8.dp)
                     val profileButton: @Composable (Dp) -> Unit = { avatarSize ->
-                    Surface(
-                        onClick = { viewModel.navigateToSetup(SetupDestination.UserList(server)) },
-                        shape = ClickableSurfaceDefaults.shape(avatarShape),
-                        colors =
-                            ClickableSurfaceDefaults.colors(
-                                containerColor = Color.Transparent,
-                                focusedContainerColor = Color.Transparent,
-                            ),
-                        border =
-                            ClickableSurfaceDefaults.border(
-                                focusedBorder =
-                                    Border(
-                                        BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-                                        shape = avatarShape,
-                                    ),
-                            ),
-                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
-                    ) {
-                        UserIconCardImage(
-                            id = user.id,
-                            name = user.name,
-                            imageUrl = userImageUrl,
-                            modifier =
-                                Modifier
-                                    .size(avatarSize)
-                                    .clip(avatarShape),
-                        )
-                    }
+                        Surface(
+                            onClick = { viewModel.navigateToSetup(SetupDestination.UserList(server)) },
+                            shape = ClickableSurfaceDefaults.shape(avatarShape),
+                            colors =
+                                ClickableSurfaceDefaults.colors(
+                                    containerColor = Color.Transparent,
+                                    focusedContainerColor = Color.Transparent,
+                                ),
+                            border =
+                                ClickableSurfaceDefaults.border(
+                                    focusedBorder =
+                                        Border(
+                                            BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+                                            shape = avatarShape,
+                                        ),
+                                ),
+                            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
+                        ) {
+                            UserIconCardImage(
+                                id = user.id,
+                                name = user.name,
+                                imageUrl = userImageUrl,
+                                modifier =
+                                    Modifier
+                                        .size(avatarSize)
+                                        .clip(avatarShape),
+                            )
+                        }
                     }
                     val modernBar = LocalTopBarStyle.current.compact
                     val barShape = LocalTopBarStyle.current.shape(12.dp)
@@ -265,6 +278,7 @@ fun TopNavigation(
                                         TopBarStyle.TOPBAR_MODERN,
                                         TopBarStyle.TOPBAR_SQUARED,
                                         -> LiquidColors.Base.copy(alpha = .8f)
+
                                         else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .6f)
                                     },
                                     barShape,
@@ -276,69 +290,80 @@ fun TopNavigation(
                                 .horizontalScroll(rememberScrollState())
                                 .padding(4.dp),
                     ) {
-                        TopNavTab(
-                            text = stringResource(R.string.home),
-                            selected = selectedIndex == HOME_INDEX,
-                            onClick = {
-                                viewModel.setIndex(HOME_INDEX)
-                                if (destination is Destination.Home) {
-                                    viewModel.navigationManager.reloadHome()
-                                    onClearBackdrop.invoke()
-                                } else {
-                                    viewModel.navigationManager.goToHome()
-                                }
-                            },
-                            icon = Icons.Default.Home,
-                            modifier =
-                                Modifier
-                                    .focusRequester(homeFocusRequester)
-                                    .ifElse(selectedIndex == HOME_INDEX, Modifier.focusRequester(selectedFocusRequester)),
-                        )
-                        if (serviceState.nowPlayingEnabled) {
+                        if (simple) {
+                            SimpleNavTabs(
+                                destination = destination,
+                                state = serviceState,
+                                viewModel = viewModel,
+                                onClearBackdrop = onClearBackdrop,
+                                homeFocusRequester = homeFocusRequester,
+                                selectedFocusRequester = selectedFocusRequester,
+                            )
+                        } else {
                             TopNavTab(
-                                text = stringResource(R.string.now_playing),
-                                selected = selectedIndex == NOW_PLAYING_INDEX,
+                                text = stringResource(R.string.home),
+                                selected = selectedIndex == HOME_INDEX,
                                 onClick = {
-                                    viewModel.setIndex(NOW_PLAYING_INDEX)
-                                    viewModel.navigationManager.navigateTo(Destination.NowPlaying)
+                                    viewModel.setIndex(HOME_INDEX)
+                                    if (destination is Destination.Home) {
+                                        viewModel.navigationManager.reloadHome()
+                                        onClearBackdrop.invoke()
+                                    } else {
+                                        viewModel.navigationManager.goToHome()
+                                    }
                                 },
-                                icon = Icons.Default.PlayArrow,
+                                icon = Icons.Default.Home,
                                 modifier =
-                                    Modifier.ifElse(
-                                        selectedIndex == NOW_PLAYING_INDEX,
-                                        Modifier.focusRequester(selectedFocusRequester),
-                                    ),
+                                    Modifier
+                                        .focusRequester(homeFocusRequester)
+                                        .ifElse(selectedIndex == HOME_INDEX, Modifier.focusRequester(selectedFocusRequester)),
                             )
-                        }
-                        val context = LocalContext.current
-                        serviceState.items.forEachIndexed { index, item ->
+                            if (serviceState.nowPlayingEnabled) {
+                                TopNavTab(
+                                    text = stringResource(R.string.now_playing),
+                                    selected = selectedIndex == NOW_PLAYING_INDEX,
+                                    onClick = {
+                                        viewModel.setIndex(NOW_PLAYING_INDEX)
+                                        viewModel.navigationManager.navigateTo(Destination.NowPlaying)
+                                    },
+                                    icon = Icons.Default.PlayArrow,
+                                    modifier =
+                                        Modifier.ifElse(
+                                            selectedIndex == NOW_PLAYING_INDEX,
+                                            Modifier.focusRequester(selectedFocusRequester),
+                                        ),
+                                )
+                            }
+                            val context = LocalContext.current
+                            serviceState.items.forEachIndexed { index, item ->
+                                TopNavTab(
+                                    text = item.name(context),
+                                    selected = selectedIndex == index,
+                                    onClick = { viewModel.onClickDrawerItem(index, item) },
+                                    iconContent = { NavDrawerItemIcon(item) },
+                                    modifier =
+                                        Modifier.ifElse(
+                                            selectedIndex == index,
+                                            Modifier.focusRequester(selectedFocusRequester),
+                                        ),
+                                )
+                            }
                             TopNavTab(
-                                text = item.name(context),
-                                selected = selectedIndex == index,
-                                onClick = { viewModel.onClickDrawerItem(index, item) },
-                                iconContent = { NavDrawerItemIcon(item) },
+                                text = stringResource(R.string.search),
+                                selected = selectedIndex == SEARCH_INDEX,
+                                onClick = {
+                                    viewModel.setIndex(SEARCH_INDEX)
+                                    viewModel.navigationManager.navigateToFromDrawer(Destination.Search())
+                                },
+                                icon = Icons.Default.Search,
+                                iconOnly = modernBar,
                                 modifier =
                                     Modifier.ifElse(
-                                        selectedIndex == index,
+                                        selectedIndex == SEARCH_INDEX,
                                         Modifier.focusRequester(selectedFocusRequester),
                                     ),
                             )
                         }
-                        TopNavTab(
-                            text = stringResource(R.string.search),
-                            selected = selectedIndex == SEARCH_INDEX,
-                            onClick = {
-                                viewModel.setIndex(SEARCH_INDEX)
-                                viewModel.navigationManager.navigateToFromDrawer(Destination.Search())
-                            },
-                            icon = Icons.Default.Search,
-                            iconOnly = modernBar,
-                            modifier =
-                                Modifier.ifElse(
-                                    selectedIndex == SEARCH_INDEX,
-                                    Modifier.focusRequester(selectedFocusRequester),
-                                ),
-                        )
                         TopNavTab(
                             text = stringResource(R.string.settings),
                             selected = false,
@@ -380,7 +405,7 @@ fun TopNavigation(
 }
 
 @Composable
-private fun TopNavTab(
+internal fun TopNavTab(
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -443,12 +468,14 @@ private fun TopNavTab(
             modifier = Modifier.padding(horizontal = if (iconOnly) 10.dp else 18.dp, vertical = 8.dp),
         ) {
             if (!modern || iconOnly) iconContent()
-            if (!iconOnly) Text(
-                text = text,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1,
-            )
+            if (!iconOnly) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

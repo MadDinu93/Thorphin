@@ -63,7 +63,7 @@ class LocaleChoiceViewModel
         init {
             viewModelScope.launchDefault {
                 serverRepository.currentUser?.let {
-                    val availableLocales = extractAvailableLocales()
+                    val availableLocales = extractAvailableLocales(context)
                     Timber.v("availableLocales=%s", availableLocales)
                     _state.update {
                         it.copy(
@@ -80,53 +80,53 @@ class LocaleChoiceViewModel
                 }
             }
         }
+    }
 
-        /**
-         * Get the available locales that can be used.
-         *
-         * Defaults to `context.assets.locales` (all locales) if can't find app specific ones
-         */
-        private fun extractAvailableLocales(): List<Locale> {
-            val id =
-                context.resources.getIdentifier(
-                    "_generated_res_locale_config",
-                    "xml",
-                    context.packageName,
-                )
-            return if (id != 0) {
-                try {
-                    val locales = mutableListOf<Locale>()
-                    // This is kind of a hack, the generated locale config is not available,
-                    // programmatically, so this code parses the raw XML
-                    context.resources.getXml(id).use { parser ->
-                        var eventType: Int = parser.eventType
-                        while (eventType != XmlResourceParser.END_DOCUMENT) {
-                            if (eventType == XmlResourceParser.START_TAG) {
-                                val tagName: String? = parser.name
+/**
+ * Get the available locales that can be used.
+ *
+ * Defaults to `context.assets.locales` (all locales) if can't find app specific ones
+ */
+internal fun extractAvailableLocales(context: Context): List<Locale> {
+    val id =
+        context.resources.getIdentifier(
+            "_generated_res_locale_config",
+            "xml",
+            context.packageName,
+        )
+    return if (id != 0) {
+        try {
+            val locales = mutableListOf<Locale>()
+            // This is kind of a hack, the generated locale config is not available,
+            // programmatically, so this code parses the raw XML
+            context.resources.getXml(id).use { parser ->
+                var eventType: Int = parser.eventType
+                while (eventType != XmlResourceParser.END_DOCUMENT) {
+                    if (eventType == XmlResourceParser.START_TAG) {
+                        val tagName: String? = parser.name
 
-                                // Check for a specific tag name
-                                if ("locale" == tagName) {
-                                    val attr =
-                                        parser.getAttributeValue(
-                                            "http://schemas.android.com/apk/res/android",
-                                            "name",
-                                        )
-                                    attr?.let { locales.add(Locale.forLanguageTag(it)) }
-                                }
-                            }
-                            eventType = parser.next()
+                        // Check for a specific tag name
+                        if ("locale" == tagName) {
+                            val attr =
+                                parser.getAttributeValue(
+                                    "http://schemas.android.com/apk/res/android",
+                                    "name",
+                                )
+                            attr?.let { locales.add(Locale.forLanguageTag(it)) }
                         }
                     }
-                    locales
-                } catch (ex: Exception) {
-                    Timber.w(ex, "Exception while parsing generated available locales")
-                    context.assets.locales.map { Locale.forLanguageTag(it) }
+                    eventType = parser.next()
                 }
-            } else {
-                context.assets.locales.map { Locale.forLanguageTag(it) }
             }
+            locales
+        } catch (ex: Exception) {
+            Timber.w(ex, "Exception while parsing generated available locales")
+            context.assets.locales.map { Locale.forLanguageTag(it) }
         }
+    } else {
+        context.assets.locales.map { Locale.forLanguageTag(it) }
     }
+}
 
 data class LocaleChoiceState(
     val loading: LoadingState = LoadingState.Pending,

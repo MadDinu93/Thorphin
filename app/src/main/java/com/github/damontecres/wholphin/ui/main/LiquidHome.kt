@@ -1,33 +1,28 @@
 package com.github.damontecres.wholphin.ui.main
 
-import java.util.EnumSet
-import com.github.damontecres.wholphin.ui.util.LocalInterfaceCustomization
-import com.github.damontecres.wholphin.ui.util.InterfaceCustomization
-import com.github.damontecres.wholphin.preferences.DisplayToggle
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +61,7 @@ import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.HomeRowViewOptions
+import com.github.damontecres.wholphin.preferences.DisplayToggle
 import com.github.damontecres.wholphin.preferences.HomeScreenStyle
 import com.github.damontecres.wholphin.ui.AspectRatios
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
@@ -72,19 +69,24 @@ import com.github.damontecres.wholphin.ui.cards.CardPill
 import com.github.damontecres.wholphin.ui.cards.FavoriteIndicator
 import com.github.damontecres.wholphin.ui.cards.WatchedIcon
 import com.github.damontecres.wholphin.ui.components.EpisodeName
-import com.github.damontecres.wholphin.ui.components.ViewOptionImageType
 import com.github.damontecres.wholphin.ui.components.QuickDetails
 import com.github.damontecres.wholphin.ui.components.TitleOrLogo
+import com.github.damontecres.wholphin.ui.components.ViewOptionImageType
 import com.github.damontecres.wholphin.ui.components.rememberLogoUrl
 import com.github.damontecres.wholphin.ui.formatDuration
 import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import com.github.damontecres.wholphin.ui.roundMinutes
-import com.github.damontecres.wholphin.ui.timeRemaining
 import com.github.damontecres.wholphin.ui.theme.LiquidColors
 import com.github.damontecres.wholphin.ui.theme.cardShape
+import com.github.damontecres.wholphin.ui.theme.isSimple
+import com.github.damontecres.wholphin.ui.timeRemaining
+import com.github.damontecres.wholphin.ui.util.InterfaceCustomization
+import com.github.damontecres.wholphin.ui.util.LocalInterfaceCustomization
+import com.github.damontecres.wholphin.ui.util.isNewRelease
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.MediaStreamType
+import java.util.EnumSet
 import java.util.Locale
 
 /** Height of [LiquidHomeHero] when shown below the top navigation bar */
@@ -140,7 +142,7 @@ private fun LiquidBadge(
 }
 
 @Composable
-private fun HeroButton(
+internal fun HeroButton(
     text: String,
     icon: ImageVector,
     onClick: () -> Unit,
@@ -257,7 +259,12 @@ private fun LiquidHeroText(
             }
         }
     val overview = item?.data?.overview
-    val genres = item?.data?.genres?.take(3)?.joinToString(" / ")
+    val genres =
+        item
+            ?.data
+            ?.genres
+            ?.take(3)
+            ?.joinToString(" / ")
     val badges = remember(item?.id) { item?.streamBadges().orEmpty() }
     // The age rating is left out of the hero, and nothing in it is wider than half of the screen
     val customization = LocalInterfaceCustomization.current
@@ -359,16 +366,35 @@ fun LiquidHomeCard(
         return
     }
     val squared = style == HomeScreenStyle.STYLE_SQUARED
+    // The Simple mode only marks what is new and what was started
+    val simple = style.isSimple
     val shape = style.cardShape
     // The sizes, aspect ratio and image type of "Customize home page" apply, only scaled down for these styles. The
     // default tall ratio of continue watching rows, and of every row in Squared, becomes landscape.
     val isEpisode = item.type == BaseItemKind.EPISODE
     val configuredRatio = if (isEpisode) viewOptions.episodeAspectRatio.ratio else viewOptions.aspectRatio.ratio
     val landscape = configuredRatio >= 1f || isContinueRow || squared
-    val ratio = if (configuredRatio >= 1f) configuredRatio else if (landscape) AspectRatios.WIDE else configuredRatio
-    val imageHeight = viewOptions.heightDp.dp * (if (landscape) LandscapeScale else PortraitScale)
+    val ratio =
+        if (configuredRatio >= 1f) {
+            configuredRatio
+        } else if (landscape) {
+            AspectRatios.WIDE
+        } else {
+            configuredRatio
+        }
+    val imageHeight =
+        viewOptions.heightDp.dp * (
+            if (landscape) {
+                LandscapeScale
+            } else if (simple) {
+                1f
+            } else {
+                PortraitScale
+            }
+        )
     val width = imageHeight * ratio
-    val showTexts = viewOptions.showTitles
+    // The title is on the poster and in the hero already
+    val showTexts = if (simple) landscape else viewOptions.showTitles
 
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
@@ -398,11 +424,12 @@ fun LiquidHomeCard(
                 listOfNotNull(
                     item.data.productionYear?.toString(),
                     // The rating is under the title, so the title has the whole width
-                    rating?.let { "★ $it" },
+                    rating?.takeUnless { simple }?.let { "★ $it" },
                 ).joinToString("  •  ").ifBlank { null }
             }
         }
-    val badges = remember(item.id) { item.streamBadges() }
+    val badges = remember(item.id, simple) { if (simple) emptyList() else item.streamBadges() }
+    val new = remember(item, simple) { simple && isNewRelease(item.data) }
     val played = item.data.userData?.playedPercentage ?: 0.0
 
     val imageUrlService = LocalImageUrlService.current
@@ -458,7 +485,10 @@ fun LiquidHomeCard(
             val watched = item.data.userData?.played == true && !hasProgress
             val favorite = item.favorite
             val unplayedText = item.ui.episodeUnplayedCornerText
-            if (watched || favorite || unplayedText != null) {
+            if (new) {
+                CardPill(stringResource(R.string.new_release), Modifier.align(Alignment.TopStart).padding(6.dp))
+            }
+            if (!simple && (watched || favorite || unplayedText != null)) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,

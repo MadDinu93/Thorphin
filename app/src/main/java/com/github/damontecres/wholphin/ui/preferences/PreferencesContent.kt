@@ -68,6 +68,7 @@ import com.github.damontecres.wholphin.preferences.basicPreferences
 import com.github.damontecres.wholphin.preferences.experimentalPreferences
 import com.github.damontecres.wholphin.preferences.lazyListWrapScrolling
 import com.github.damontecres.wholphin.preferences.screensaverPreferences
+import com.github.damontecres.wholphin.preferences.simplePreferences
 import com.github.damontecres.wholphin.preferences.updatePlaybackOverrides
 import com.github.damontecres.wholphin.preferences.updatePlaybackPreferences
 import com.github.damontecres.wholphin.services.Release
@@ -174,9 +175,12 @@ fun PreferencesContent(
             updateState.release?.version?.isGreaterThan(installedVersion) ?: false
         }
 
+    val simpleList = rememberSaveable { initialPreferences.interfacePreferences.simpleMode }
     val prefList =
         when (preferenceScreenOption) {
-            PreferenceScreenOption.BASIC -> basicPreferences
+            // Thorphin: the Simple mode has a short list. The one the page opened with stays while it is open, so
+            // switching the mode does not move the focused setting away.
+            PreferenceScreenOption.BASIC -> if (simpleList) simplePreferences else basicPreferences
 
             // Its settings moved into the categories of the main screen
             PreferenceScreenOption.ADVANCED -> basicPreferences

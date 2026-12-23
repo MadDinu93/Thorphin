@@ -1,6 +1,7 @@
 package com.github.damontecres.wholphin.data
 
 import android.content.Context
+import androidx.appcompat.app.AppCompatDelegate
 import com.github.damontecres.wholphin.data.model.JellyfinServer
 import com.github.damontecres.wholphin.data.model.JellyfinUser
 import com.github.damontecres.wholphin.data.model.ServerUserConfig
@@ -262,6 +263,9 @@ class ServerRepository
                                     serverId = server.id,
                                     accessToken = EncryptedString.of(accessToken),
                                     lastUsed = ZonedDateTime.now(),
+                                    // Thorphin: keep the language chosen before signing in, null goes back to the TV's
+                                    uiLanguage =
+                                        AppCompatDelegate.getApplicationLocales().toLanguageTags().ifBlank { null },
                                 )
                             }
                         }

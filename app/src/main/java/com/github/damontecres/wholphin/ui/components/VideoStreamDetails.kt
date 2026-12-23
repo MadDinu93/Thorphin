@@ -35,12 +35,17 @@ import com.github.damontecres.wholphin.ui.PreviewTvSpec
 import com.github.damontecres.wholphin.ui.playback.audioStreamCount
 import com.github.damontecres.wholphin.ui.playback.embeddedSubtitleCount
 import com.github.damontecres.wholphin.ui.playback.externalSubtitlesCount
+import com.github.damontecres.wholphin.ui.theme.LocalHomeScreenStyle
 import com.github.damontecres.wholphin.ui.theme.WholphinTheme
+import com.github.damontecres.wholphin.ui.theme.isSimple
 import com.github.damontecres.wholphin.ui.util.StreamFormatting.concatWithSpace
 import com.github.damontecres.wholphin.ui.util.StreamFormatting.formatAudioCodec
 import com.github.damontecres.wholphin.ui.util.StreamFormatting.formatSubtitleCodec
 import com.github.damontecres.wholphin.ui.util.StreamFormatting.formatVideoRange
 import com.github.damontecres.wholphin.ui.util.StreamFormatting.resolutionString
+import com.github.damontecres.wholphin.ui.util.simpleLanguage
+import com.github.damontecres.wholphin.ui.util.simplePictureLabel
+import com.github.damontecres.wholphin.ui.util.simpleSoundLabel
 import com.github.damontecres.wholphin.util.languageName
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStream
@@ -69,6 +74,11 @@ fun VideoStreamDetails(
     numberOfVersions: Int = 0,
     modifier: Modifier = Modifier,
 ) {
+    if (LocalHomeScreenStyle.current.isSimple) {
+        // Thorphin: the Simple mode has no codecs, formats and counts
+        SimpleStreamDetails(videoStream, audioStream, subtitleStream, modifier)
+        return
+    }
     val resources = LocalResources.current
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -160,6 +170,24 @@ fun VideoStreamDetails(
                 disabled = disabled,
             )
         }
+    }
+}
+
+@Composable
+private fun SimpleStreamDetails(
+    videoStream: MediaStream?,
+    audioStream: MediaStream?,
+    subtitleStream: MediaStream?,
+    modifier: Modifier = Modifier,
+) {
+    val surround = stringResource(R.string.surround_sound)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier,
+    ) {
+        simplePictureLabel(videoStream)?.let { StreamLabel(it) }
+        simpleSoundLabel(audioStream, surround)?.let { StreamLabel(it, icon = R.string.fa_volume_high) }
+        simpleLanguage(subtitleStream?.language)?.let { StreamLabel(it, icon = R.string.fa_closed_captioning) }
     }
 }
 

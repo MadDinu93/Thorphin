@@ -28,6 +28,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
+import com.github.damontecres.wholphin.preferences.FirstRunStep
 import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.services.BackdropService
 import com.github.damontecres.wholphin.services.NavigationManager
@@ -35,6 +36,8 @@ import com.github.damontecres.wholphin.services.ScreensaverService
 import com.github.damontecres.wholphin.services.SetupDestination
 import com.github.damontecres.wholphin.ui.components.AppScreensaver
 import com.github.damontecres.wholphin.ui.nav.ApplicationContent
+import com.github.damontecres.wholphin.ui.setup.FirstRunLanguagePage
+import com.github.damontecres.wholphin.ui.setup.FirstRunSubtitlesPage
 import com.github.damontecres.wholphin.ui.setup.SwitchServerContent
 import com.github.damontecres.wholphin.ui.setup.SwitchUserContent
 import com.github.damontecres.wholphin.ui.util.InterfaceCustomization
@@ -88,7 +91,15 @@ fun MainContent(
                             }
 
                             SetupDestination.ServerList -> {
-                                SwitchServerContent(Modifier.fillMaxSize())
+                                // Thorphin: a new install starts with the language
+                                if (FirstRunStep.from(preferences.appPreferences) == FirstRunStep.LANGUAGE) {
+                                    FirstRunLanguagePage(Modifier.fillMaxSize())
+                                } else {
+                                    SwitchServerContent(
+                                        modifier = Modifier.fillMaxSize(),
+                                        addFirstServer = preferences.appPreferences.interfacePreferences.simpleMode,
+                                    )
+                                }
                             }
 
                             is SetupDestination.UserList -> {
@@ -112,7 +123,9 @@ fun MainContent(
                                     }
                                 }
 
-                                if (showContent) {
+                                if (FirstRunStep.from(preferences.appPreferences) != FirstRunStep.DONE) {
+                                    FirstRunSubtitlesPage(Modifier.fillMaxSize())
+                                } else if (showContent) {
                                     ApplicationContent(
                                         user = current.user,
                                         server = current.server,

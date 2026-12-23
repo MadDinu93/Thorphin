@@ -13,7 +13,7 @@ Material 3 base. Trailers have their own doc: [trailers-and-theme-music.md](trai
 `Destination(fullScreen)`: full-screen destinations go straight to `DestinationContent`; others go through
 `NavDrawer(...)`, which chooses the navigation chrome. The `when (destination)` mapping to screens is in
 `DestinationContent.kt` — the place to add a new screen. Fork destinations: `Libraries`, `ServerCatalogs`,
-`AllMovies`, `AllSeries`, `TrailerVideo`.
+`AllMovies`, `AllSeries`, `TrailerVideo`, `TvTest`.
 
 Each `NavEntry` content key includes server and user IDs, so switching user rebuilds screens and their ViewModels.
 
@@ -85,6 +85,34 @@ a synthetic non-item key so sort/filter are saved separately. Movie/TV library f
   default everywhere; Lavender and Amber are the former Modern and Alternative accents. The settings list follows
   `ThemeColorChoices`, not the proto numbers.
 - The Modern/Squared style below uses the tokens of the Stitch "liquid glass" designs ("Aetheria TV"); the design files themselves are not in the repo.
+
+## Simple mode *(fork)*
+
+For people who do not want to configure anything. Proto `simple_mode` (29): on for new installs (`AppPreferencesSerializer`),
+off on existing ones. While it is on, `InterfacePreferences.activeHomeScreenStyle` (`W/preferences/SimpleMode.kt`) is
+`STYLE_SIMPLE` (6, never stored) whatever style is chosen. Read that and not `homeScreenStyle`; inside the app use
+`LocalHomeScreenStyle.current.isSimple`. It is `isLiquid`, so the wrapped pages below reuse the Modern code.
+
+| Part | Where | What |
+|---|---|---|
+| Menu | `SimpleNavTabs` (`W/ui/nav/SimpleNavigation.kt`), always the top bar | Home, Movies, TV shows, Search, My list (= Favorites), plus live TV / music / home video libraries. The highlighted tab follows the destination, not `selectedIndex` |
+| Home | `SimpleHomeHero` (`W/ui/main/SimpleHome.kt`), `simple` in `LiquidHomeCard` | Hero always on, Play/Continue + Details. Cards: progress and "New" (`isNewRelease`: released in the last 30 days, unwatched) only |
+| Details | `PlayButtons.kt`, `SeriesDetails.kt`, `VideoStreamDetails.kt` | Labels always visible; version, watched, delete and shuffle only in More or the long press menu; `SimpleLabels.kt` words instead of codecs |
+| Settings | `simplePreferences` in `AppPreference.kt` | Short list, `AllSettings` opens the full one (`PreferenceScreenOption.ADVANCED`). Settings the mode replaces are greyed out by `PreferenceAvailability.kt` |
+
+**First start** (`W/ui/setup/FirstRun.kt`, proto `first_run_step`, `FirstRunStep`): `MainContent` shows the language page
+instead of the server list, then the server list with the add dialog already open, and after signing in the subtitle
+question before the home page. The language goes to the new user in `ServerRepository.changeUser`, otherwise
+`UserSwitchListener` would reset it to the TV's.
+
+`SimpleModeUiTest` draws the home page and the buttons with Robolectric; with the environment variable `SHOTS` set to a
+folder it saves pictures of them.
+
+## Test this TV *(fork)*
+
+`W/ui/detail/tvtest/`: `createTvReport` asks the display, decoders and sound output what they support (nothing is played),
+`recommendationsFor` compares it with the settings and `TvTestPage` offers to apply the changes. Add a new recommendation
+to `recommendationsFor` with a test.
 
 ## Home screen style: Modern and Squared *(fork)*
 

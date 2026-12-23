@@ -28,6 +28,8 @@ import com.github.damontecres.wholphin.data.model.Person
 import com.github.damontecres.wholphin.preferences.PlayerBackend
 import com.github.damontecres.wholphin.ui.letNotEmpty
 import com.github.damontecres.wholphin.ui.nav.Destination
+import com.github.damontecres.wholphin.ui.theme.LocalHomeScreenStyle
+import com.github.damontecres.wholphin.ui.theme.isSimple
 import com.github.damontecres.wholphin.util.supportedPlayableTypes
 import com.github.damontecres.wholphin.util.supportedShufflableTypes
 import org.jellyfin.sdk.model.UUID
@@ -201,6 +203,7 @@ fun ContextMenu(
     var chooseVersion by remember { mutableStateOf<DialogParams?>(null) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showPlayWithDialog by remember { mutableStateOf(false) }
+    val simple = LocalHomeScreenStyle.current.isSimple
 
     val dialogItems =
         remember(resources, item, chosenStreams) {
@@ -269,6 +272,7 @@ fun ContextMenu(
                 },
                 onClickDelete = { showDeleteDialog = true },
                 onClickPlayWith = { showPlayWithDialog = true },
+                simple = simple,
             )
         }
     DialogPopup(
@@ -347,6 +351,7 @@ internal fun buildContextMenuItems(
     onClearChosenStreams: () -> Unit,
     onClickDelete: () -> Unit,
     onClickPlayWith: () -> Unit,
+    simple: Boolean = false,
 ): List<DialogItem> =
     buildList {
         // Songs should not show Go to
@@ -564,7 +569,7 @@ internal fun buildContextMenuItems(
         )
         add(
             DialogItem(
-                text = if (favorite) R.string.remove_favorite else R.string.add_favorite,
+                text = favoriteLabel(favorite, simple),
                 iconStringRes = R.string.fa_heart,
                 iconColor = if (favorite) Color.Red else Color.Unspecified,
                 dismissOnClick = true,

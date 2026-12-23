@@ -151,6 +151,10 @@ class AppPreferencesSerializer
                                             addItemTypes(BaseItemKind.SERIES.serialName)
                                         }.build()
 
+                                // Thorphin: only new installs start with these, stored preferences have neither
+                                simpleMode = true
+                                firstRunStep = FirstRunStep.LANGUAGE.ordinal
+
                                 cardInterfacePreferences =
                                     CardInterfacePreferences
                                         .newBuilder()

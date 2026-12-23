@@ -46,6 +46,14 @@ Changing how the playback request is built requires keeping step 1's request ide
 `PlaybackDialogType.VERSION` in `PlaybackDialog.kt` lists `mediaSources`; `PlaybackAction.ChangeVersion` →
 `PlaybackViewModel.changeMediaSource(sourceId)`.
 
+## When playback fails *(fork)*
+
+`PlaybackViewModel.onSourceFailed` first goes on with another version (`VersionFailover.kt` picks the next one that was
+not tried, at the same position and with the matching tracks). When none is left, `PlaybackErrorPage` offers Try again,
+Other version and Back. `friendlyErrorMessage` (`W/ui/components/FriendlyError.kt`) turns exceptions into plain words; it
+returns null for the ones it cannot explain, and `ErrorMessage` then shows only the technical text. Tests:
+`VersionFailoverTest`, `PlaybackViewModelTests`.
+
 ## Dolby Vision profile 7 → 8.1 *(fork)*
 
 `DolbyVisionProfile7Conversion` (`W/util/`) decides per device, through `DeviceProfileService.dolbyVisionProfile7Handling`:

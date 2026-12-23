@@ -8,7 +8,7 @@ Thorphin still works with a regular Jellyfin server. Everything Wholphin does is
 
 ## Screenshots
 
-Thorphin has five home screen styles, picked in Settings > Appearance > Home screen style. The movie and TV show catalogs look the same, so only Movies is shown. Library is part of the top bar styles only.
+New installs start in **Simple mode** (see below). With it turned off, Thorphin has six home screen styles, picked in Settings > Appearance > Home screen style: Classic, Modern, Squared, Thorphin, Thorphin Minimalist List and Thorphin Minimalist Cards. Modern is not pictured, it is Squared with round poster cards. The movie and TV show catalogs look the same, so only Movies is shown. Library is part of the top bar styles only.
 
 ### Classic
 
@@ -45,7 +45,23 @@ Thorphin has five home screen styles, picked in Settings > Appearance > Home scr
 The details page is the same in every style.
 
 ![Movie details](screenshots/details.jpg)
+
 ## What Thorphin adds
+
+### Simple mode
+
+Made for people who only want to watch something. It is on for new installs; existing ones keep their look and can turn it on at the top of Settings > Appearance.
+
+- **Home** has a large hero with Play (or Continue) and Details, then plain rows. Cards only show progress and what came out recently.
+- **Menu**: Home, Movies, TV Shows, Search and My list (your favorites). Live TV, music and home videos show up when the server has them.
+- **Details pages** have text on every button and say "4K · Dolby Vision" or "English · Dolby Atmos" instead of codecs.
+- **Settings** are a short list, with everything else behind Advanced Settings.
+- **First start** asks for the language, finds the server, signs you in and asks about subtitles.
+
+### When something does not play
+
+- **Next version.** When a version of a movie or episode cannot be played, Thorphin goes on with another one from the same place. If none works, it explains the problem in plain words and offers to try again or pick a version.
+- **Test this TV** (Settings) lists the picture and sound formats the TV supports, and offers to change the settings that do not suit it.
 
 ### Remux
 
@@ -55,18 +71,27 @@ The details page is the same in every style.
 
 ### Dolby Vision
 
-- **Profile 7 to 8.1 conversion.** UHD Blu-ray remuxes use Dolby Vision profile 7, which many TV decoders (MediaTek ones, for example) do not play in Dolby Vision. Thorphin rewrites the RPU into its profile 8.1 form and drops the enhancement layer while playing, the way Kodi, Vimu and Dune do. Nothing is re-encoded. It is on by default for new installs (Settings > Experimental) and only applies to devices without a profile 7 decoder.
+- **Profile 7 to 8.1 conversion.** UHD Blu-ray remuxes use Dolby Vision profile 7, which many TV decoders (MediaTek ones, for example) do not play in Dolby Vision. Thorphin rewrites the RPU into its profile 8.1 form and drops the enhancement layer while playing, the way Kodi, Vimu and Dune do. Nothing is re-encoded.
+- **Only where it helps.** Thorphin checks what the TV can decode. The conversion is used on TVs that play profile 8 but not 7, and the setting is greyed out, with the reason, where it does nothing. TVs without usable Dolby Vision get the clean HDR10 picture that is in the same file. If a TV does not say whether it plays profile 8, the conversion can be forced (Settings > System > Experimental settings).
 
 ### Apple TV style interface
 
-- **Top navigation bar.** Pill tabs (Home, Library, pinned items, Search, Settings) with the profile on the left replace the side drawer. The bar slides away while you browse the rows. The side drawer is still available under Settings > Interface > Navigation style.
+- **Top navigation bar.** Pill tabs (Home, Library, pinned items, Search, Settings) with the profile on the left replace the side drawer. The bar slides away while you browse the rows. The side drawer is still available under Settings > Appearance > Navigation style.
 - **Hero card** (optional). The details of the focused item are shown above the rows: logo, year, ratings, runtime, genres and overview.
-- **Background trailers.** After 5 seconds on an item, its trailer replaces the hero image, with sound, Netflix style. Thorphin uses a trailer on the server when there is one, otherwise the YouTube trailer from the metadata, shown without any YouTube player controls. It can be turned off, or muted, in Settings > Interface.
+- **Background trailers.** After 5 seconds on an item, its trailer replaces the hero image, with sound, Netflix style. Thorphin uses a trailer on the server when there is one, otherwise a direct video link from the metadata or from a trailer add-on. YouTube trailers do not play in the background, they open from the Trailer button on the details page. It can be turned off, or muted, in Settings > Trailers & music.
 - **Cards.** Rounder posters with "Genre · ★ rating" along the bottom, and titles with the year below them.
 
 ## Installation
 
-There are no store listings or release builds yet. Build the APK and sideload it:
+Download the APK from the [latest release](https://github.com/MadDinu93/Thorphin/releases/latest) and sideload it:
+
+```sh
+adb install -r <downloaded file>.apk
+```
+
+The app then checks this repository for updates.
+
+To build it yourself:
 
 ```sh
 ./gradlew :app:assembleAppstoreDebug
@@ -74,7 +99,7 @@ adb install -r app/build/outputs/apk/appstore/debug/Thorphin-appstore-debug-<ver
 ```
 
 - Pick the APK matching the device's ABI (`adb shell getprop ro.product.cpu.abilist`). Most TVs are `armeabi-v7a` or `arm64-v8a`.
-- Use the `appstore` flavor. The built-in updater of the `default` flavor still checks Wholphin's releases.
+- The `default` flavor has the built-in updater, which checks the Thorphin releases. The `appstore` and `firetv` flavors have none.
 - A release build (`assembleAppstoreRelease`) needs a signing config, set with the `release.signing.config` Gradle property, or the APK comes out unsigned.
 - The debug build installs as a separate app (`io.github.maddinu93.thorphin.debug`) next to the release one (`io.github.maddinu93.thorphin`).
 
@@ -82,7 +107,7 @@ See [DEVELOPMENT.md](DEVELOPMENT.md) for the development setup.
 
 ## Compatibility
 
-- Android 6+ / Fire TV OS 6+.
+- Android 7+ / Fire TV OS 6+.
 - Remux, or a Jellyfin server `10.10.x` / `10.11.x`.
 - Tested mostly on a Philips Google TV (TA5, MediaTek).
 

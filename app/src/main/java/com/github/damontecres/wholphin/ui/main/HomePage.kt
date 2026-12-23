@@ -3,16 +3,15 @@ package com.github.damontecres.wholphin.ui.main
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -108,10 +108,11 @@ import com.github.damontecres.wholphin.ui.playback.playable
 import com.github.damontecres.wholphin.ui.playback.scale
 import com.github.damontecres.wholphin.ui.rememberPosition
 import com.github.damontecres.wholphin.ui.theme.LiquidStyleScope
-import com.github.damontecres.wholphin.ui.theme.isAlternative
-import com.github.damontecres.wholphin.ui.theme.isLiquid
 import com.github.damontecres.wholphin.ui.theme.LocalHomeScreenStyle
 import com.github.damontecres.wholphin.ui.theme.LocalLiquidStyle
+import com.github.damontecres.wholphin.ui.theme.isAlternative
+import com.github.damontecres.wholphin.ui.theme.isLiquid
+import com.github.damontecres.wholphin.ui.theme.isSimple
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.util.HomeRowLoadingState
@@ -238,7 +239,8 @@ fun HomePage(
                 }
 
             val interfacePreferences = preferences.appPreferences.interfacePreferences
-            val showHero = interfacePreferences.showHomeHero
+            // Thorphin: the Simple mode is built around its hero
+            val showHero = interfacePreferences.showHomeHero || LocalHomeScreenStyle.current.isSimple
             LaunchedEffect(showHero) {
                 // Without the hero there is nothing to tie the backdrop to
                 if (!showHero) viewModel.clearBackdrop()
@@ -262,34 +264,37 @@ fun HomePage(
                         preferences = preferences,
                         modifier = modifier,
                     )
-                } else HomePageContent(
-                    homeRows = homeRows,
-                    position = position,
-                    onFocusPosition = onFocusPosition,
-                    onClickItem = onClickItem,
-                    onLongClickItem = onLongClickItem,
-                    onClickPlay = onClickPlay,
-                    loadingState = refreshing,
-                    showingCached = showingCached,
-                    showClock = preferences.appPreferences.interfacePreferences.showClock,
-                    onUpdateBackdrop = viewModel::updateBackdrop,
-                    showLogo = preferences.appPreferences.interfacePreferences.showLogos,
-                    showViewMore = true,
-                    onClickViewMore = onClickViewMore,
-                    showHero = showHero,
-                    onTrailerItemChanged =
-                        { item: BaseItem? ->
-                            viewModel.heroTrailerService.focus(
-                                item,
-                                trailerOwner,
-                                inCard = cardTrailersOn,
-                                trailers = trailers,
-                                themeMusic = cardThemeMusic,
-                            )
-                        }.takeIf { trailers || cardThemeMusic },
-                    cardTrailers = cardTrailers.takeIf { cardTrailersOn },
-                    modifier = modifier,
-                )
+                } else {
+                    HomePageContent(
+                        homeRows = homeRows,
+                        position = position,
+                        onFocusPosition = onFocusPosition,
+                        onClickItem = onClickItem,
+                        onLongClickItem = onLongClickItem,
+                        onClickPlay = onClickPlay,
+                        onClickDetails = { item -> viewModel.navigationManager.navigateTo(item.destination()) },
+                        loadingState = refreshing,
+                        showingCached = showingCached,
+                        showClock = preferences.appPreferences.interfacePreferences.showClock,
+                        onUpdateBackdrop = viewModel::updateBackdrop,
+                        showLogo = preferences.appPreferences.interfacePreferences.showLogos,
+                        showViewMore = true,
+                        onClickViewMore = onClickViewMore,
+                        showHero = showHero,
+                        onTrailerItemChanged =
+                            { item: BaseItem? ->
+                                viewModel.heroTrailerService.focus(
+                                    item,
+                                    trailerOwner,
+                                    inCard = cardTrailersOn,
+                                    trailers = trailers,
+                                    themeMusic = cardThemeMusic,
+                                )
+                            }.takeIf { trailers || cardThemeMusic },
+                        cardTrailers = cardTrailers.takeIf { cardTrailersOn },
+                        modifier = modifier,
+                    )
+                }
             }
             overviewDialog?.let { info ->
                 ItemDetailsDialog(
@@ -341,8 +346,25 @@ fun HomePageContent(
     showHero: Boolean = true,
     onTrailerItemChanged: ((BaseItem?) -> Unit)? = null,
     cardTrailers: CardTrailers? = null,
+    onClickDetails: (BaseItem) -> Unit = {},
     headerComposable: @Composable (focusedItem: BaseItem?) -> Unit = { focusedItem ->
-        if (LocalLiquidStyle.current != null) {
+        if (LocalLiquidStyle.current?.isSimple == true) {
+            // Thorphin: the Simple mode
+            SimpleHomeHero(
+                item = focusedItem,
+                showLogo = showLogo,
+                onPlay = { focusedItem?.let { onClickPlay(position, it) } },
+                onDetails = { focusedItem?.let(onClickDetails) },
+                modifier =
+                    if (LocalTopNavBarState.current != null) {
+                        Modifier
+                            .padding(start = HeaderUtils.startPadding, top = 8.dp, bottom = 12.dp)
+                            .height(SimpleHeroHeight)
+                    } else {
+                        HeaderUtils.modifier
+                    },
+            )
+        } else if (LocalLiquidStyle.current != null) {
             // Thorphin: the Modern and Squared home screen styles
             LiquidHomeHero(
                 item = focusedItem,
