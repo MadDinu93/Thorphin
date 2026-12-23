@@ -2,6 +2,7 @@ package com.github.damontecres.wholphin.ui.playback
 
 import android.content.Context
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import com.github.damontecres.wholphin.data.ItemPlaybackDao
 import com.github.damontecres.wholphin.data.ItemPlaybackRepository
@@ -57,6 +58,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
 import org.jellyfin.sdk.api.client.extensions.mediaSegmentApi
@@ -210,7 +212,7 @@ class PlaybackViewModelTests {
 
         coEvery {
             mockStreamChoiceService.chooseAudioStream(
-                source = mediaSource,
+                source = any(),
                 any(),
                 any(),
                 any(),
@@ -225,7 +227,7 @@ class PlaybackViewModelTests {
         coEvery {
             mockStreamChoiceService.chooseSubtitleStream(
                 item = any(),
-                source = mediaSource,
+                source = any(),
                 audioStream = any(),
                 itemPlayback = any(),
                 stc = any(),
@@ -284,6 +286,79 @@ class PlaybackViewModelTests {
             ?.let { throw it }
         return viewModel
     }
+
+    private val otherVersion = mediaSource.copy(id = UUID.randomUUID().toString(), name = "Other version")
+
+    private fun setupTwoVersions() {
+        setupPreferences { cinemaMode = false }
+        val item = movie.copy(mediaSources = listOf(mediaSource, otherVersion))
+        coEvery { mockLibraryApi.getItem(movie.id) } returns successResponse(item)
+        coEvery { mockMediaInfoApi.getPostedPlaybackInfo(any(), match { it.mediaSourceId == otherVersion.id }) } returns
+            successResponse(PlaybackInfoResponse(mediaSources = listOf(otherVersion), playSessionId = playSessionId))
+        every {
+            mockVideosApi.getVideoStreamUrl(
+                itemId = any(),
+                mediaSourceId = otherVersion.id,
+                static = true,
+                tag = otherVersion.eTag,
+                playSessionId = playSessionId,
+            )
+        } returns "$videoStreamUrl/other"
+    }
+
+    private fun playedUris(): List<String> {
+        val mediaItems = mutableListOf<MediaItem>()
+        verify { mockPlayer.setMediaItem(capture(mediaItems), any<Long>()) }
+        return mediaItems.map { it.localConfiguration?.uri.toString() }
+    }
+
+    @Test
+    fun `Another version plays when the server cannot give the first one`() =
+        runTest(testDispatcher) {
+            setupTwoVersions()
+            coEvery { mockMediaInfoApi.getPostedPlaybackInfo(any(), match { it.mediaSourceId == mediaSource.id }) } throws
+                InvalidStatusException(500)
+
+            val viewModel = createViewModel(Destination.Playback(movie.id, 0L))
+            testScheduler.advanceUntilIdle()
+
+            Assert.assertEquals(listOf("$videoStreamUrl/other"), playedUris())
+            Assert.assertEquals(LoadingState.Success, viewModel.state.value.loading)
+            // Only for now, the next time starts with the usual version
+            coVerify(exactly = 0) { mockItemPlaybackRepository.savePlayVersion(any(), any()) }
+        }
+
+    @Test
+    fun `Another version continues at the same position when the file is gone`() =
+        runTest(testDispatcher) {
+            setupTwoVersions()
+            val viewModel = createViewModel(Destination.Playback(movie.id, 0L))
+            every { mockPlayer.currentPosition } returns 90_000L
+
+            viewModel.onPlayerError(PlaybackException("404", null, PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS))
+            testScheduler.advanceUntilIdle()
+
+            Assert.assertEquals(listOf(videoStreamUrl, "$videoStreamUrl/other"), playedUris())
+            verify(exactly = 1) { mockPlayer.setMediaItem(any(), 90_000L) }
+        }
+
+    @Test
+    fun `The error shows once every version failed, and it can be tried again`() =
+        runTest(testDispatcher) {
+            setupTwoVersions()
+            coEvery { mockMediaInfoApi.getPostedPlaybackInfo(any(), any()) } throws InvalidStatusException(500)
+
+            val viewModel = createViewModel(Destination.Playback(movie.id, 0L))
+            testScheduler.advanceUntilIdle()
+            Assert.assertTrue(viewModel.state.value.loading is LoadingState.Error)
+            Assert.assertEquals(2, viewModel.availableVersions().size)
+
+            coEvery { mockMediaInfoApi.getPostedPlaybackInfo(any(), any()) } returns
+                successResponse(PlaybackInfoResponse(mediaSources = listOf(mediaSource), playSessionId = playSessionId))
+            viewModel.retry()
+            testScheduler.advanceUntilIdle()
+            Assert.assertEquals(LoadingState.Success, viewModel.state.value.loading)
+        }
 
     @Test
     fun `Direct play includes the opened live stream ID`() =

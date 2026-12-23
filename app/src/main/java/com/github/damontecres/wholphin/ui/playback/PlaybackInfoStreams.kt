@@ -125,7 +125,7 @@ private fun MediaStream.trackKey() = listOf(language, codec, title, isExternal, 
  * The index in [played] of the track [index] points to in [listed]: the same index when the track there is the
  * same, else the track at the same position among the equal ones. Null when [played] has no such track.
  */
-private fun sameTrack(
+internal fun sameTrack(
     listed: MediaSourceInfo,
     played: MediaSourceInfo,
     index: Int?,

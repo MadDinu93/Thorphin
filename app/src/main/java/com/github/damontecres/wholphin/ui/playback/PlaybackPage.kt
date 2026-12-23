@@ -79,7 +79,6 @@ import com.github.damontecres.wholphin.ui.AppColors
 import com.github.damontecres.wholphin.ui.AspectRatios
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.components.BasicDialog
-import com.github.damontecres.wholphin.ui.components.ErrorMessage
 import com.github.damontecres.wholphin.ui.components.LoadingPage
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.playback.overlay.DpadSeekOverlay
@@ -127,7 +126,14 @@ fun PlaybackPage(
     val state by viewModel.state.collectAsState()
     when (val st = state.loading) {
         is LoadingState.Error -> {
-            ErrorMessage(st, modifier)
+            PlaybackErrorPage(
+                error = st,
+                versions = viewModel.availableVersions(),
+                onRetry = { viewModel.retry() },
+                onChooseVersion = { viewModel.retry(it) },
+                onBack = { viewModel.navigationManager.goBack() },
+                modifier = modifier,
+            )
         }
 
         LoadingState.Pending,

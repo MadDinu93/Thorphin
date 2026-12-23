@@ -45,29 +45,25 @@ fun ErrorMessage(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = modifier.padding(16.dp),
     ) {
+        // Thorphin: what happened in plain words first, the technical details stay small below it
+        val friendlyMessage = friendlyErrorMessage(exception)
         Text(
-            text = stringResource(R.string.compose_error_message_title),
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.titleMedium,
-        )
-        TextButton(
-            stringRes = R.string.send_app_logs,
-            onClick = {
-                viewModel.sendLogs()
-            },
+            text = stringResource(friendlyMessage ?: R.string.compose_error_message_title),
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.titleLarge,
         )
         message?.let {
             Text(
                 text = it,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
             )
         }
         exception?.localizedMessage?.let {
             Text(
                 text = it,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
             )
         }
         var cause = exception?.cause
@@ -75,12 +71,18 @@ fun ErrorMessage(
             cause.localizedMessage?.let {
                 Text(
                     text = "Caused by: $it",
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
                 )
             }
             cause = cause.cause
         }
+        TextButton(
+            stringRes = R.string.send_app_logs,
+            onClick = {
+                viewModel.sendLogs()
+            },
+        )
     }
 }
 

@@ -28,6 +28,7 @@ import androidx.media3.session.MediaSession
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.size.Size
+import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.ItemPlaybackDao
 import com.github.damontecres.wholphin.data.ItemPlaybackRepository
 import com.github.damontecres.wholphin.data.ServerRepository
@@ -191,6 +192,12 @@ class PlaybackViewModel
         private var activityListener: TrackActivityPlaybackListener? = null
         private var trackChangeListener: TracksChangedListener? = null
 
+        // Thorphin: goes on with another version when one cannot be played
+        private val versionFailover = VersionFailover()
+
+        /** Where to start again after a failure */
+        private var failedPositionMs = 0L
+
         /**
          * The source the track menus were built from when its streams came from a separate PlaybackInfo
          * request (see [withPlaybackInfoStreams]), until the indexes are checked against the source
@@ -216,7 +223,15 @@ class PlaybackViewModel
                         screensaverService.keepScreenOn(false)
                         disconnectPlayer()
                     }
-                    init()
+                    try {
+                        init()
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        // Thorphin: otherwise the page would load forever
+                        Timber.e(ex, "Could not start playback")
+                        _state.update { it.copy(loading = LoadingState.Error(ex)) }
+                    }
                 }
         }
 
@@ -275,7 +290,8 @@ class PlaybackViewModel
                 (
                     // The one chosen in the player, which starts as the one from the settings
                     state.value.maxBitrate.takeIf { it > 0 }
-                        ?: preferences.appPreferences.playbackPreferences.maxBitrate.takeIf { it > 0 }
+                        ?: preferences.appPreferences.playbackPreferences.maxBitrate
+                            .takeIf { it > 0 }
                         ?: AppPreference.DEFAULT_BITRATE
                 ).toInt()
 
@@ -473,11 +489,13 @@ class PlaybackViewModel
          * @param positionMs the starting playback position in milliseconds
          * @param itemPlayback the parameters for playback such chosen subtitle or audio streams
          * @param forceTranscoding whether the user has requested to force playback via transcoding
+         * @param sourceId the version to play instead of the saved or best one, which is not saved
          */
         private suspend fun play(
             playlistItem: PlaylistItem,
             positionMs: Long,
             forceTranscoding: Boolean = this.forceTranscoding,
+            sourceId: String? = null,
         ): Boolean =
             withContext(WholphinDispatchers.IO) {
                 val item =
@@ -512,8 +530,10 @@ class PlaybackViewModel
                 val base = item.data
 
                 // Use the provided playback parameters or else check if the database has some
+                playbackInfoStreamsSource = null // May be left from a version that failed
+                val requestedSource = sourceId?.let { id -> base.mediaSources?.firstOrNull { it.id == id } }
                 val itemPlayback =
-                    serverRepository.currentUser?.let { user ->
+                    serverRepository.currentUser?.takeIf { requestedSource == null }?.let { user ->
                         itemPlaybackDao.getItem(user, base.id)?.let {
                             Timber.v("Fetched itemPlayback from DB: %s", it)
                             if (it.sourceId != null) {
@@ -525,8 +545,7 @@ class PlaybackViewModel
                     }
                 val mediaSource =
                     if (!isLiveTv) {
-                        streamChoiceService
-                            .chooseSource(base, itemPlayback)
+                        (requestedSource ?: streamChoiceService.chooseSource(base, itemPlayback))
                             ?.let { withPlaybackInfoStreams(base.id, it) }
                     } else {
                         null
@@ -629,18 +648,28 @@ class PlaybackViewModel
                         trickPlayInfo = trickPlayInfo,
                     )
                 }
-                withContext(WholphinDispatchers.Main) {
-                    changeStreams(
-                        item = item,
-                        audioIndex = audioIndex,
-                        subtitleIndex = subtitleIndex,
-                        positionMs = if (positionMs > 0) positionMs else C.TIME_UNSET,
-                        sourceId = mediaSource?.id,
-                        enableDirectPlay = !forceTranscoding,
-                        enableDirectStream = !forceTranscoding,
-                    )
-                    player.prepare()
-                    player.play()
+                try {
+                    withContext(WholphinDispatchers.Main) {
+                        changeStreams(
+                            item = item,
+                            audioIndex = audioIndex,
+                            subtitleIndex = subtitleIndex,
+                            positionMs = if (positionMs > 0) positionMs else C.TIME_UNSET,
+                            sourceId = mediaSource?.id,
+                            enableDirectPlay = !forceTranscoding,
+                            enableDirectStream = !forceTranscoding,
+                        )
+                        // Thorphin: not when the streams failed, another version may be on its way
+                        if (state.value.loading == LoadingState.Success) {
+                            player.prepare()
+                            player.play()
+                        }
+                    }
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    onSourceFailed(LoadingState.Error(ex), positionMs)
+                    return@withContext true
                 }
                 listenForSegments(item.id)
                 return@withContext true
@@ -717,7 +746,7 @@ class PlaybackViewModel
                         )
                 if (response.errorCode != null) {
                     Timber.e("Error in PostedPlaybackInfo: %s", response.errorCode)
-                    _state.update { it.copy(loading = LoadingState.Error(response.errorCode?.serialName)) }
+                    onSourceFailed(LoadingState.Error(response.errorCode?.serialName), positionMs)
                     return@withContext
                 }
                 val source = response.mediaSources.firstOrNull()
@@ -760,14 +789,12 @@ class PlaybackViewModel
                             source.transcodingUrl?.let(api::createUrl)
                         }
                     if (mediaUrl.isNullOrBlank()) {
-                        _state.update {
-                            it.copy(
-                                loading =
-                                    LoadingState.Error(
-                                        "Unable to get media URL from the server. Do you have permission to view and/or transcode?",
-                                    ),
-                            )
-                        }
+                        onSourceFailed(
+                            LoadingState.Error(
+                                "Unable to get media URL from the server. Do you have permission to view and/or transcode?",
+                            ),
+                            positionMs,
+                        )
                         return@withContext
                     }
                     val transcodeType =
@@ -1074,9 +1101,76 @@ class PlaybackViewModel
                 if (currentPlayback == null || currentPlayback.mediaSourceInfo.id == sourceId) return@launchIO
                 val uuid = sourceId.toUUIDOrNull() ?: return@launchIO
                 Timber.d("Changing media source to %s", sourceId)
+                versionFailover.reset()
                 itemPlaybackRepository.savePlayVersion(currentPlayback.item.id, uuid)
                 val positionMs = onMain { player.currentPosition }
                 play(currentItem, positionMs)
+            }
+        }
+
+        /**
+         * The version being played cannot be: go on with the next one, or show [error] when none is left
+         *
+         * The version is not saved for the item, since the failure may only be temporary.
+         */
+        private fun onSourceFailed(
+            error: LoadingState.Error,
+            positionMs: Long,
+        ) {
+            failedPositionMs = positionMs.coerceAtLeast(0)
+            val item = currentItem.item
+            val failedId = state.value.currentMediaInfo.sourceId
+            val next = versionFailover.next(item.id, failedId, item.data.mediaSources.orEmpty())
+            Timber.w(error.exception, "Version %s failed: %s, next=%s", failedId, error.message, next?.id)
+            if (next == null) {
+                _state.update { it.copy(loading = error) }
+            } else {
+                _state.update { it.copy(loading = LoadingState.Loading) }
+                viewModelScope.launch(ExceptionHandler()) {
+                    showToast(context, context.getString(R.string.trying_other_version), Toast.LENGTH_LONG)
+                }
+                startAgain {
+                    play(currentItem, failedPositionMs, sourceId = next.id)
+                }
+            }
+        }
+
+        /**
+         * Start again after a failure, from where it happened
+         *
+         * @param sourceId the version to play, or null for the saved or best one
+         */
+        fun retry(sourceId: String? = null) {
+            versionFailover.reset()
+            _state.update { it.copy(loading = LoadingState.Loading) }
+            startAgain {
+                if (this@PlaybackViewModel::currentItem.isInitialized) {
+                    play(currentItem, failedPositionMs, sourceId = sourceId)
+                } else {
+                    init()
+                }
+            }
+        }
+
+        /** All versions of the item that failed */
+        fun availableVersions(): List<MediaSourceInfo> =
+            if (this::currentItem.isInitialized) {
+                currentItem.item.data.mediaSources
+                    .orEmpty()
+            } else {
+                emptyList()
+            }
+
+        private fun startAgain(block: suspend () -> Unit) {
+            viewModelScope.launchIO {
+                try {
+                    block()
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Timber.e(ex, "Could not start playback again")
+                    _state.update { it.copy(loading = LoadingState.Error(ex)) }
+                }
             }
         }
 
@@ -1466,37 +1560,47 @@ class PlaybackViewModel
 
         override fun onPlayerError(error: PlaybackException) {
             Timber.e(error, "Playback error")
+            if (state.value.loading != LoadingState.Success) {
+                // Thorphin: already being handled
+                return
+            }
             viewModelScope.launch(WholphinDispatchers.Main + ExceptionHandler()) {
                 state.value.currentPlayback?.let {
                     when (it.playMethod) {
                         PlayMethod.TRANSCODE -> {
-                            _state.update {
-                                it.copy(
-                                    loading =
-                                        LoadingState.Error(
-                                            "Error during playback",
-                                            error,
-                                        ),
-                                )
-                            }
+                            onSourceFailed(LoadingState.Error("Error during playback", error), player.currentPosition)
                         }
 
                         PlayMethod.DIRECT_STREAM, PlayMethod.DIRECT_PLAY -> {
+                            if (error.isSourceUnavailable && currentItem.item.data.mediaSources
+                                    .orEmpty()
+                                    .size > 1
+                            ) {
+                                onSourceFailed(LoadingState.Error(error), player.currentPosition)
+                                return@launch
+                            }
                             Timber.w("Playback error during ${it.playMethod}, falling back to transcoding")
                             val currentPlayback = state.value.currentPlayback
                             if (currentPlayback == null) {
                                 Timber.w("Playback error, currentPlayback is null")
                             }
-                            changeStreams(
-                                item = currentItem.item,
-                                sourceId = currentPlayback?.mediaSourceInfo?.id,
-                                audioIndex = currentPlayback?.audioIndex,
-                                subtitleIndex = currentPlayback?.subtitleIndex,
-                                positionMs = player.currentPosition,
-                                enableDirectPlay = false,
-                                enableDirectStream = false,
-                            )
-                            withContext(WholphinDispatchers.Main) {
+                            val positionMs = player.currentPosition
+                            try {
+                                changeStreams(
+                                    item = currentItem.item,
+                                    sourceId = currentPlayback?.mediaSourceInfo?.id,
+                                    audioIndex = currentPlayback?.audioIndex,
+                                    subtitleIndex = currentPlayback?.subtitleIndex,
+                                    positionMs = positionMs,
+                                    enableDirectPlay = false,
+                                    enableDirectStream = false,
+                                )
+                            } catch (ex: CancellationException) {
+                                throw ex
+                            } catch (ex: Exception) {
+                                onSourceFailed(LoadingState.Error(ex), positionMs)
+                            }
+                            if (state.value.loading == LoadingState.Success) {
                                 player.prepare()
                                 player.play()
                             }

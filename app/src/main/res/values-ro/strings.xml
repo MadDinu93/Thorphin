@@ -908,4 +908,17 @@
         <item>Genres=Genuri</item>
         <item>Studios=Studiouri</item>
     </string-array>
+    <string name="playback_error_title">Nu se poate reda acum</string>
+    <string name="playback_error_message">Încearcă din nou peste câteva momente sau alege altă versiune.</string>
+    <string name="try_again">Încearcă din nou</string>
+    <string name="choose_other_version">Altă versiune</string>
+    <string name="go_back">Înapoi</string>
+    <string name="trying_other_version">Versiunea aceasta nu a mers, încerc alta</string>
+    <string name="error_signed_out">Nu mai ești conectat. Conectează-te din nou ca să continui.</string>
+    <string name="error_not_allowed">Contul tău nu are voie să facă asta.</string>
+    <string name="error_not_found">Nu mai există pe server.</string>
+    <string name="error_server_problem">Serverul a întâmpinat o problemă. Încearcă din nou peste câteva momente.</string>
+    <string name="error_server_unreachable">Serverul nu răspunde. Verifică dacă e pornit și dacă televizorul are internet.</string>
+    <string name="error_file_unavailable">Fișierul video nu este disponibil acum.</string>
+    <string name="error_not_supported_by_tv">Televizorul nu poate reda această versiune. Poate merge alta.</string>
 </resources>

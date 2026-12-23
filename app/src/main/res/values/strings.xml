@@ -1184,4 +1184,17 @@
     </plurals>
     <string name="direct_play">Direct</string>
     <string name="direct_stream">Direct Stream</string>
+    <string name="playback_error_title">This can\'t be played right now</string>
+    <string name="playback_error_message">Try again in a moment, or pick another version.</string>
+    <string name="try_again">Try again</string>
+    <string name="choose_other_version">Other version</string>
+    <string name="go_back">Back</string>
+    <string name="trying_other_version">This version didn\'t work, trying another one</string>
+    <string name="error_signed_out">You have been signed out. Sign in again to continue.</string>
+    <string name="error_not_allowed">Your account isn\'t allowed to do this.</string>
+    <string name="error_not_found">This is no longer on the server.</string>
+    <string name="error_server_problem">The server ran into a problem. Try again in a moment.</string>
+    <string name="error_server_unreachable">Can\'t reach the server. Check that it is on and that the TV is connected to the internet.</string>
+    <string name="error_file_unavailable">The video file is not available right now.</string>
+    <string name="error_not_supported_by_tv">This TV can\'t play this version. Another version may work.</string>
 </resources>

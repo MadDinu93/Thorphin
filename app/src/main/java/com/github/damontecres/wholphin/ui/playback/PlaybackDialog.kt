@@ -353,7 +353,7 @@ fun PlaybackDialog(
     }
 }
 
-private val MediaSourceInfo.versionTitle: String
+internal val MediaSourceInfo.versionTitle: String
     get() = name ?: path ?: id ?: ""
 
 @Composable
