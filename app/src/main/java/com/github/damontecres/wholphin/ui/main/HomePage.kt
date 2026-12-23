@@ -89,11 +89,10 @@ import com.github.damontecres.wholphin.ui.components.LoadingPage
 import com.github.damontecres.wholphin.ui.components.QuickDetails
 import com.github.damontecres.wholphin.ui.components.TitleOrLogo
 import com.github.damontecres.wholphin.ui.components.rememberLogoUrl
-import com.github.damontecres.wholphin.ui.data.AddPlaylistViewModel
 import com.github.damontecres.wholphin.ui.data.ItemDetailsDialog
 import com.github.damontecres.wholphin.ui.data.ItemDetailsDialogInfo
 import com.github.damontecres.wholphin.ui.data.RowColumn
-import com.github.damontecres.wholphin.ui.detail.PlaylistDialog
+import com.github.damontecres.wholphin.ui.data.rememberAddToPlaylistDialog
 import com.github.damontecres.wholphin.ui.indexOfFirstOrNull
 import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import com.github.damontecres.wholphin.ui.nav.CardTrailers
@@ -121,7 +120,6 @@ import kotlinx.coroutines.delay
 import org.jellyfin.sdk.model.DateTime
 import org.jellyfin.sdk.model.api.BaseItemKind
 import timber.log.Timber
-import java.util.UUID
 import kotlin.math.max
 import kotlin.time.Duration
 
@@ -130,7 +128,6 @@ fun HomePage(
     preferences: UserPreferences,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
-    playlistViewModel: AddPlaylistViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     LifecycleStartEffect(Unit) {
@@ -156,10 +153,8 @@ fun HomePage(
 
         LoadingState.Success -> {
             var showContextMenu by remember { mutableStateOf<ContextMenu?>(null) }
-            var showPlaylistDialog by remember { mutableStateOf<UUID?>(null) }
+            var showPlaylistDialog = rememberAddToPlaylistDialog()
             var overviewDialog by remember { mutableStateOf<ItemDetailsDialogInfo?>(null) }
-
-            val playlistState by playlistViewModel.playlistState.collectAsState()
             var position by rememberPosition()
 
             val onFocusPosition = remember { { it: RowColumn -> position = it } }
@@ -206,10 +201,7 @@ fun HomePage(
                                         navigateTo = viewModel.navigationManager::navigateTo,
                                         onClickWatch = viewModel::setWatched,
                                         onClickFavorite = viewModel::setFavorite,
-                                        onClickAddPlaylist = { itemId ->
-                                            playlistViewModel.loadPlaylists()
-                                            showPlaylistDialog = itemId
-                                        },
+                                        onClickAddPlaylist = showPlaylistDialog::showFor,
                                         onSendMediaInfo = viewModel.serverReportService::sendMediaReportFor,
                                         onDeleteItem = {
                                             viewModel.deleteItem(position, it)
@@ -225,6 +217,7 @@ fun HomePage(
                                         },
                                         onClearChosenStreams = {},
                                         onClickRemoveFromNextUp = viewModel::removeFromNextUp,
+                                        onClickPlayMusic = viewModel::playMusic,
                                     ),
                             )
                     }
@@ -313,24 +306,7 @@ fun HomePage(
                     preferredSubtitleLanguage = null,
                 )
             }
-            showPlaylistDialog?.let { itemId ->
-                PlaylistDialog(
-                    title = stringResource(R.string.add_to_playlist),
-                    state = playlistState,
-                    onDismissRequest = { showPlaylistDialog = null },
-                    onClick = {
-                        playlistViewModel.addToPlaylist(it.id, itemId)
-                        showPlaylistDialog = null
-                    },
-                    createEnabled = true,
-                    onCreatePlaylist = {
-                        playlistViewModel.createPlaylistAndAddItem(it, itemId)
-                        showPlaylistDialog = null
-                    },
-                    onSearch = playlistViewModel::loadPlaylists,
-                    elevation = 3.dp,
-                )
-            }
+            showPlaylistDialog.Compose()
         }
     }
 }
@@ -938,6 +914,7 @@ fun HomePageCardContent(
                     imageType = imageType,
                     imageContentScale = scale,
                     cornerText = item?.ui?.episodeUnplayedCornerText,
+                    cornerTextAlt = item?.ui?.seasonText,
                     played = item?.data?.userData?.played ?: false,
                     favorite = item?.favorite ?: false,
                     playPercent =
@@ -958,6 +935,7 @@ fun HomePageCardContent(
                     imageType = imageType,
                     imageContentScale = scale,
                     cornerText = item?.ui?.episodeUnplayedCornerText,
+                    cornerTextAlt = item?.ui?.seasonText,
                     played = item?.data?.userData?.played ?: false,
                     favorite = item?.favorite ?: false,
                     playPercent =

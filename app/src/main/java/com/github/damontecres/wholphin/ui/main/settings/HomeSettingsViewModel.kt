@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.data.model.BaseItem
+import com.github.damontecres.wholphin.data.model.HasHomeRowTitle
 import com.github.damontecres.wholphin.data.model.HomePageSettings
 import com.github.damontecres.wholphin.data.model.HomeRowConfig
 import com.github.damontecres.wholphin.data.model.HomeRowConfig.ContinueWatching
@@ -65,7 +66,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.Serializable
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.userLibraryApi
+import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.serializer.UUIDSerializer
@@ -392,6 +393,18 @@ class HomeSettingsViewModel
                             )
                         }
 
+                        LibraryRowType.BY_PARENT -> {
+                            HomeRowConfigDisplay(
+                                id = id,
+                                title = StringStringProvider(library.name),
+                                config =
+                                    HomeRowConfig.ByParent(
+                                        parentId = library.itemId,
+                                        title = library.name,
+                                    ),
+                            )
+                        }
+
                         LibraryRowType.COLLECTION,
                         LibraryRowType.PLAYLIST,
                         -> {
@@ -704,7 +717,7 @@ class HomeSettingsViewModel
                         state.libraries
                             .firstOrNull { it.itemId == itemId }
                             ?.collectionType
-                            ?: api.userLibraryApi
+                            ?: api.libraryApi
                                 .getItem(itemId)
                                 .content.collectionType ?: CollectionType.UNKNOWN
                     } ?: CollectionType.UNKNOWN
@@ -913,6 +926,12 @@ class HomeSettingsViewModel
                     state.value.rows
                         .indexOf(row)
                         .coerceAtLeast(0)
+                val title =
+                    if (config is HasHomeRowTitle) {
+                        config.title?.let(::StringStringProvider)
+                    } else {
+                        row.title
+                    } ?: row.title
                 updateState {
                     it.copy(
                         loading = LoadingState.Loading,
@@ -920,7 +939,10 @@ class HomeSettingsViewModel
                             it.rows.toMutableList().apply {
                                 set(
                                     index,
-                                    row.copy(config = config),
+                                    row.copy(
+                                        title = title,
+                                        config = config,
+                                    ),
                                 )
                             },
                     )

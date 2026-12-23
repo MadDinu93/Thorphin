@@ -39,6 +39,7 @@ import com.github.damontecres.wholphin.preferences.CardProgressStyle
 import com.github.damontecres.wholphin.ui.formatDuration
 import com.github.damontecres.wholphin.ui.roundMinutes
 import com.github.damontecres.wholphin.ui.timeRemaining
+import com.github.damontecres.wholphin.ui.util.LocalInterfaceCustomization
 
 /**
  * How cards show how far into an item the user is, from the interface preferences
@@ -82,7 +83,13 @@ fun BoxScope.CardTopOverlay(
     showInfo: Boolean,
     versions: Int = 0,
 ) {
-    val hasProgress = hasCardProgress(percent)
+    // Thorphin: Wholphin's card customization settings, applied here as every card draws its badges through this
+    val customization = LocalInterfaceCustomization.current
+    val type = ItemCardImageType.from(item?.type)
+    val favorite = favorite && customization.favoriteIndicator
+    val versions = if (customization.versionsIndicator) versions else 0
+    val inProgress = hasCardProgress(percent)
+    val hasProgress = inProgress && type in customization.watchProgress
     val style = LocalCardProgressStyle.current
     val barAtTop = hasProgress && style == CardProgressStyle.PROGRESS_TOP_BAR
     val progressInCorner = hasProgress && style == CardProgressStyle.PROGRESS_TOP_COMPACT
@@ -109,7 +116,7 @@ fun BoxScope.CardTopOverlay(
     val centerText =
         listOfNotNull(cornerText.takeIf { barAtTop }, timeLeft).joinToString(" · ").ifBlank { null }
     val endText = cornerText.takeUnless { barAtTop }
-    val watched = played && !hasProgress
+    val watched = played && !inProgress && type in customization.watchedIndicator
     val hasBadges =
         watched || progressInCorner || favorite || versions > 1 || centerText != null || endText != null
     if (!hasBadges && !barAtTop && info == null) return

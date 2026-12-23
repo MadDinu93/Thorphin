@@ -28,11 +28,15 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.BaseItem
+import com.github.damontecres.wholphin.data.model.SeerrItemType
+import com.github.damontecres.wholphin.preferences.WatchedIndicatorType
 import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.gt
 import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import com.github.damontecres.wholphin.ui.logCoilError
+import com.github.damontecres.wholphin.ui.util.LocalInterfaceCustomization
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 
 /**
@@ -73,6 +77,7 @@ fun ItemCardImage(
             }
         }
     ItemCardImage(
+        type = ItemCardImageType.from(item?.type),
         imageUrl = imageUrl,
         item = item,
         showInfo = showInfo,
@@ -91,6 +96,7 @@ fun ItemCardImage(
 
 @Composable
 fun ItemCardImage(
+    type: ItemCardImageType,
     imageUrl: String?,
     name: String?,
     showOverlay: Boolean,
@@ -136,6 +142,7 @@ fun ItemCardImage(
         }
         if (showOverlay) {
             ItemCardImageOverlay(
+                type = type,
                 favorite = favorite,
                 watched = watched,
                 unwatchedCount = unwatchedCount,
@@ -194,6 +201,7 @@ fun BoxScope.ItemCardImageFallback(
 
 @Composable
 fun ItemCardImageOverlay(
+    type: ItemCardImageType,
     favorite: Boolean,
     watched: Boolean,
     unwatchedCount: Int,
@@ -203,13 +211,14 @@ fun ItemCardImageOverlay(
     item: BaseItem? = null,
     showInfo: Boolean = false,
 ) {
+    val ic = LocalInterfaceCustomization.current
     Box(modifier = modifier.fillMaxSize()) {
         CardTopOverlay(
             item = item,
             percent = watchedPercent,
             played = watched,
             favorite = favorite,
-            cornerText = unwatchedCount.takeIf { it > 0 }?.toString(),
+            cornerText = unwatchedCount.takeIf { it > 0 && ic.unwatchedCount }?.toString(),
             showInfo = showInfo,
             versions = numberOfVersions,
         )
@@ -227,3 +236,52 @@ fun FavoriteIndicator(
     fontFamily = FontAwesome,
     modifier = modifier,
 )
+
+enum class ItemCardImageType {
+    MOVIE,
+    TV_SHOW,
+    TV_SEASON,
+    EPISODE,
+    COLLECTION,
+    PERSON,
+    PLAYLIST,
+    DISCOVER_MOVIE,
+    DISCOVER_SERIES,
+    UNKNOWN,
+    ;
+
+    companion object {
+        fun from(type: BaseItemKind?): ItemCardImageType =
+            when (type) {
+                BaseItemKind.MOVIE -> MOVIE
+                BaseItemKind.SERIES -> TV_SHOW
+                BaseItemKind.SEASON -> TV_SEASON
+                BaseItemKind.EPISODE -> EPISODE
+                BaseItemKind.BOX_SET -> COLLECTION
+                BaseItemKind.PERSON -> PERSON
+                BaseItemKind.PLAYLIST -> PLAYLIST
+                else -> UNKNOWN
+            }
+
+        fun from(type: SeerrItemType?): ItemCardImageType =
+            when (type) {
+                SeerrItemType.MOVIE -> DISCOVER_MOVIE
+                SeerrItemType.TV -> DISCOVER_SERIES
+                SeerrItemType.PERSON -> UNKNOWN
+                SeerrItemType.UNKNOWN -> UNKNOWN
+                null -> UNKNOWN
+            }
+
+        fun from(type: WatchedIndicatorType): ItemCardImageType =
+            when (type) {
+                WatchedIndicatorType.MOVIE -> MOVIE
+                WatchedIndicatorType.TV_SHOW -> TV_SHOW
+                WatchedIndicatorType.TV_SEASON -> TV_SEASON
+                WatchedIndicatorType.EPISODE -> EPISODE
+                WatchedIndicatorType.COLLECTION -> COLLECTION
+                WatchedIndicatorType.PLAYLIST -> PLAYLIST
+                WatchedIndicatorType.OTHER -> UNKNOWN
+                WatchedIndicatorType.UNRECOGNIZED -> UNKNOWN
+            }
+    }
+}

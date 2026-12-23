@@ -25,8 +25,7 @@ import com.github.damontecres.wholphin.ui.seekForward
 import com.github.damontecres.wholphin.ui.toServerString
 import com.github.damontecres.wholphin.util.BlockingList
 import com.github.damontecres.wholphin.util.LoadingState
-import com.github.damontecres.wholphin.util.PlaybackItemState
-import com.github.damontecres.wholphin.util.TrackActivityPlaybackListener
+import com.github.damontecres.wholphin.util.TrackMusicPlaybackListener
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import com.github.damontecres.wholphin.util.profile.Codec
 import com.github.damontecres.wholphin.util.profile.supportedAudioCodecs
@@ -44,8 +43,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.extensions.audioApi
 import org.jellyfin.sdk.api.client.extensions.instantMixApi
-import org.jellyfin.sdk.api.client.extensions.universalAudioApi
 import org.jellyfin.sdk.api.sockets.subscribe
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
@@ -103,7 +102,7 @@ class MusicService
         private val mutex = Mutex()
         var mediaSession: MediaSession? = null
             private set
-        private var activityTracker: TrackActivityPlaybackListener? = null
+        private var activityTracker: TrackMusicPlaybackListener? = null
         private var websocketJob: Job? = null
 
         private suspend fun preferAc3Surround() =
@@ -122,17 +121,14 @@ class MusicService
                 mutex.withLock {
                     if (mediaSession == null) {
                         Timber.i("Starting music MediaSession")
-                        mediaSession = MediaSession.Builder(context, player).build()
+                        mediaSession =
+                            MediaSession
+                                .Builder(context, player)
+                                .setCallback(TrustAllControllersCallback)
+                                .build()
                         activityTracker =
-                            TrackActivityPlaybackListener(api, player) {
-                                state.value.currentItemId?.let { itemId ->
-                                    PlaybackItemState(
-                                        itemId = itemId,
-                                        playMethod = PlayMethod.DIRECT_PLAY,
-//                                        playSessionId = mediaSession?.id,
-                                    )
-                                }
-                            }.also { player.addListener(it) }
+                            TrackMusicPlaybackListener(api, player)
+                                .also { player.addListener(it) }
                         websocketJob = subscribe()
                     }
                 }
@@ -305,9 +301,11 @@ class MusicService
                                 stream.channels.gt(2)
                             stream.codec != Codec.Audio.AC3
                         } == true
+            val playMethod: PlayMethod
             val url =
                 if (needsAc3Transcode) {
-                    api.universalAudioApi.getUniversalAudioStreamUrl(
+                    playMethod = PlayMethod.TRANSCODE
+                    api.audioApi.getUniversalAudioStreamUrl(
                         itemId = audio.id,
                         container = listOf("mka"),
                         transcodingContainer = "mka",
@@ -316,7 +314,8 @@ class MusicService
                         audioCodec = Codec.Audio.AC3,
                     )
                 } else {
-                    api.universalAudioApi.getUniversalAudioStreamUrl(
+                    playMethod = PlayMethod.DIRECT_PLAY
+                    api.audioApi.getUniversalAudioStreamUrl(
                         itemId = audio.id,
                         container = audioFormats,
                     )
@@ -334,7 +333,7 @@ class MusicService
                 .Builder()
                 .setUri(url)
                 .setMediaId(audio.id.toServerString())
-                .setTag(AudioItem.from(audio, imageUrl))
+                .setTag(AudioItem.from(audio, imageUrl, playMethod))
                 .build()
         }
 
@@ -599,3 +598,5 @@ fun rememberQueue(
             override fun get(index: Int): AudioItem = player.getMediaItemAt(index).localConfiguration?.tag as AudioItem
         }
     }
+
+val MediaItem.audio: AudioItem? get() = localConfiguration?.tag as? AudioItem

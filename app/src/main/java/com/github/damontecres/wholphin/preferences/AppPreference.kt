@@ -9,6 +9,7 @@ import com.github.damontecres.wholphin.BuildConfig
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.WholphinApplication
 import com.github.damontecres.wholphin.services.UpdateChecker
+import com.github.damontecres.wholphin.ui.formatMaxBitrate
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.preferences.ConditionalPreferences
 import com.github.damontecres.wholphin.ui.preferences.InlinePreferencePage
@@ -370,7 +371,7 @@ sealed interface AppPreference<Pref, T> {
 
         const val MEGA_BIT = 1024 * 1024L
         const val DEFAULT_BITRATE = 100 * MEGA_BIT
-        private val bitrateValues =
+        val bitrateValues =
             listOf(
                 500 * 1024L,
                 750 * 1024L,
@@ -403,11 +404,7 @@ sealed interface AppPreference<Pref, T> {
                 summarizer = { value ->
                     if (value != null) {
                         val v = bitrateValues.getOrNull(value.toInt()) ?: DEFAULT_BITRATE
-                        if (v < MEGA_BIT) {
-                            "${v / 1024} kbps"
-                        } else {
-                            "${v / MEGA_BIT} Mbps"
-                        }
+                        formatMaxBitrate(v)
                     } else {
                         null
                     }
@@ -556,6 +553,16 @@ sealed interface AppPreference<Pref, T> {
                 },
                 summaryOn = R.string.enabled,
                 summaryOff = R.string.disabled,
+            )
+
+        val AvcLevelOverride =
+            AppClickablePreference<AppPreferences>(
+                title = R.string.avc_level,
+            )
+
+        val HevcLevelOverride =
+            AppClickablePreference<AppPreferences>(
+                title = R.string.hevc_level,
             )
 
         val CinemaMode =
@@ -1076,6 +1083,12 @@ sealed interface AppPreference<Pref, T> {
                 destination = Destination.SubtitleSettings(false),
             )
 
+        val CardInterface =
+            AppDestinationPreference<AppPreferences>(
+                title = R.string.card_customization,
+                destination = Destination.CardSettings,
+            )
+
         val RefreshRateSwitching =
             AppSwitchPreference<AppPreferences>(
                 title = R.string.refresh_rate_switching,
@@ -1127,6 +1140,17 @@ sealed interface AppPreference<Pref, T> {
                 getter = { it.playbackPreferences.externalPlayer },
                 setter = { prefs, value ->
                     prefs.updatePlaybackPreferences { externalPlayer = value }
+                },
+                summary = null,
+            )
+
+        val TrailerApp =
+            AppStringPreference<AppPreferences>(
+                title = R.string.trailer_app,
+                defaultValue = "",
+                getter = { it.interfacePreferences.trailerApp },
+                setter = { prefs, value ->
+                    prefs.updateInterfacePreferences { trailerApp = value }
                 },
                 summary = null,
             )
@@ -1349,6 +1373,8 @@ private val ExoPlayerSettings =
         AppPreference.DirectPlayPgs,
         AppPreference.DecodeAv1,
         AppPreference.HdrFormatSettings,
+        AppPreference.AvcLevelOverride,
+        AppPreference.HevcLevelOverride,
     )
 
 private val HdrFormatSettings =
@@ -1450,6 +1476,7 @@ val basicPreferences =
                         AppPreference.ShowHomeHero,
                         AppPreference.CardProgressStylePref,
                         AppPreference.CardInfo,
+                        AppPreference.CardInterface,
                     ),
             ),
         )
@@ -1465,6 +1492,7 @@ val basicPreferences =
                         AppPreference.PlayThemeMusic,
                         AppPreference.CardThemeMusic,
                         AppPreference.ThemeMusicAddonUrl,
+                        AppPreference.TrailerApp,
                     ),
             ),
         )

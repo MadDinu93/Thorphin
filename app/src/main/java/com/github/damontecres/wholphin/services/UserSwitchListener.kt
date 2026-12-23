@@ -89,47 +89,64 @@ class UserSwitchListener
                         installed
                     }
                 launchIO {
-                    homeSettingsService.loadCurrentSettings(user) { serverPluginInstalled.await() }
-                }
-                if (BuildConfig.DISCOVER_ENABLED) {
-                    // Check for seerr server
                     launchIO {
-                        seerrServerDao
-                            .getUsersByJellyfinUser(user.rowId)
-                            .lastOrNull()
-                            ?.let { seerrUser ->
-                                val server =
-                                    seerrServerDao.getServer(seerrUser.serverId)?.server
-                                if (server != null) {
-                                    Timber.i("Found a seerr user & server")
-                                    try {
-                                        seerrApi.update(server.url, seerrUser.credential)
-                                        val userConfig =
-                                            if (seerrUser.authMethod != SeerrAuthMethod.API_KEY) {
-                                                seerrLogin(
-                                                    seerrApi.api,
-                                                    seerrUser.authMethod,
-                                                    seerrUser.username,
-                                                    seerrUser.password,
-                                                )
-                                            } else {
-                                                seerrApi.api.usersApi.authMeGet()
-                                            }
-                                        seerrServerRepository.set(
-                                            server,
-                                            seerrUser,
-                                            userConfig,
-                                        )
-                                    } catch (ex: Exception) {
-                                        Timber.w(
-                                            ex,
-                                            "Error logging into %s",
-                                            server.url,
-                                        )
-                                        seerrServerRepository.error(server, seerrUser, ex)
+                        // Check for home settings
+                        homeSettingsService.loadCurrentSettings(user) { serverPluginInstalled.await() }
+                    }
+
+                    if (BuildConfig.DISCOVER_ENABLED) {
+                        // Check for seerr server
+                        launchIO {
+                            if (serverPluginInstalled.await()) {
+                                serverPluginApi.fetchSeerrSettings()?.let {
+                                    Timber.d("Trying seerr auto login")
+                                    val result = seerrServerRepository.usePluginProvidedServer(it)
+                                    if (result) {
+                                        // Successfully used server plugin provided seerr
+                                        Timber.i("Seerr auto login succeeded")
+                                        return@launchIO
                                     }
                                 }
                             }
+                            Timber.v("Checking for existing configured seerr server")
+                            // Either no server plugin seerr or there was an issue with it
+                            seerrServerDao
+                                .getUsersByJellyfinUser(user.rowId)
+                                .lastOrNull()
+                                ?.let { seerrUser ->
+                                    val server =
+                                        seerrServerDao.getServer(seerrUser.serverId)?.server
+                                    if (server != null) {
+                                        Timber.i("Found a seerr user & server")
+                                        try {
+                                            seerrApi.update(server.url, seerrUser.credential?.decrypted)
+                                            val userConfig =
+                                                if (seerrUser.authMethod != SeerrAuthMethod.API_KEY) {
+                                                    seerrLogin(
+                                                        seerrApi.api,
+                                                        seerrUser.authMethod,
+                                                        seerrUser.username,
+                                                        seerrUser.password?.decrypted,
+                                                    )
+                                                } else {
+                                                    seerrApi.api.usersApi.authMeGet()
+                                                }
+                                            seerrServerRepository.set(
+                                                server,
+                                                seerrUser,
+                                                userConfig,
+                                            )
+                                        } catch (ex: Exception) {
+                                            Timber.w(
+                                                ex,
+                                                "Error logging into %s",
+                                                server.url,
+                                            )
+                                            seerrServerRepository.error(server, seerrUser, ex)
+                                        }
+                                    }
+                                }
+                        }
                     }
                 }
             }

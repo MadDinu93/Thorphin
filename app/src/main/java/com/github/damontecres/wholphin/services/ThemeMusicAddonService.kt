@@ -11,7 +11,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.userLibraryApi
+import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import timber.log.Timber
@@ -57,7 +57,7 @@ class ThemeMusicAddonService
                     .trimEnd('/')
             return try {
                 // Rows do not fetch the provider ids or the trailers, so get the full item
-                val item = api.userLibraryApi.getItem(itemId = itemId).content
+                val item = api.libraryApi.getItem(itemId = itemId).content
                 address
                     .takeIf { it.isNotBlank() }
                     ?.let { fromAddon(it, item) }

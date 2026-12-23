@@ -48,10 +48,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.playStateApi
+import org.jellyfin.sdk.api.client.extensions.libraryApi
+import org.jellyfin.sdk.api.client.extensions.sessionApi
 import org.jellyfin.sdk.api.client.extensions.subtitleApi
-import org.jellyfin.sdk.api.client.extensions.userLibraryApi
-import org.jellyfin.sdk.api.client.extensions.videosApi
+import org.jellyfin.sdk.api.client.extensions.videoApi
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.PlayMethod
 import org.jellyfin.sdk.model.api.PlaybackOrder
@@ -106,7 +106,7 @@ class PlayExternalViewModel
                         }
                     }
                 try {
-                    val queriedItem = api.userLibraryApi.getItem(itemId).content
+                    val queriedItem = api.libraryApi.getItem(itemId).content
                     val playlistItem =
                         if (queriedItem.type.playable) {
                             PlaylistItem.Media(BaseItem(queriedItem))
@@ -199,12 +199,17 @@ class PlayExternalViewModel
                         }
 
                     val uri =
-                        api.videosApi
-                            .getVideoStreamUrl(
-                                itemId = item.id,
-                                mediaSourceId = mediaSource.id,
-                                static = true,
-                            ).toUri()
+                        if (mediaSource.isRemote && mediaSource.path.isNotNullOrBlank()) {
+                            Timber.i("Playback is remote for source: %s", mediaSource.id)
+                            mediaSource.path!!
+                        } else {
+                            api.videoApi
+                                .getVideoStreamUrl(
+                                    itemId = item.id,
+                                    mediaSourceId = mediaSource.id,
+                                    static = true,
+                                )
+                        }.toUri()
                     val playerId = prefs.appPreferences.playbackPreferences.externalPlayer
                     // Make sure player is available, user could have uninstalled it
                     val foundPlayer =
@@ -243,6 +248,8 @@ class PlayExternalViewModel
                             }
 
                             // VLC
+                            // A zero position alone does not override VLC's saved resume position.
+                            putExtra("from_start", positionMs == 0L)
                             if (subtitleUrls.isNotEmpty()) {
                                 putExtra("subtitles_location", subtitleUrls.first().toString())
                             }
@@ -260,7 +267,7 @@ class PlayExternalViewModel
                                     putExtra("forcedsrt", subtitleUrls[it])
                                 }
                         }
-                    api.playStateApi.reportPlaybackStart(
+                    api.sessionApi.reportPlaybackStart(
                         PlaybackStartInfo(
                             canSeek = false,
                             itemId = itemId,
@@ -348,7 +355,7 @@ class PlayExternalViewModel
                             Timber.w("Unknown stop position for external playback")
                         }
                         if (position != null || result.data?.action != null) {
-                            api.playStateApi.reportPlaybackStopped(
+                            api.sessionApi.reportPlaybackStopped(
                                 PlaybackStopInfo(
                                     itemId = itemId,
                                     mediaSourceId = mediaSourceId,

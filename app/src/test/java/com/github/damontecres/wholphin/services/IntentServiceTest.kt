@@ -2,6 +2,7 @@ package com.github.damontecres.wholphin.services
 
 import android.app.SearchManager
 import android.content.Intent
+import androidx.core.net.toUri
 import com.github.damontecres.wholphin.data.CurrentUser
 import com.github.damontecres.wholphin.data.RestoredSession
 import com.github.damontecres.wholphin.data.ServerRepository
@@ -24,8 +25,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.userLibraryApi
-import org.jellyfin.sdk.api.operations.UserLibraryApi
+import org.jellyfin.sdk.api.client.extensions.libraryApi
+import org.jellyfin.sdk.api.operations.LibraryApi
 import org.jellyfin.sdk.model.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -42,7 +43,7 @@ class IntentServiceTest {
     private val api: ApiClient = mockk()
     private val serverRepository: ServerRepository = mockk()
     private val userPreferencesService: UserPreferencesService = mockk()
-    private val userLibraryApi: UserLibraryApi = mockk()
+    private val libraryApi: LibraryApi = mockk()
 
     lateinit var intentService: IntentService
 
@@ -60,8 +61,8 @@ class IntentServiceTest {
     @Before
     fun setup() {
         intentService = IntentService(api, serverRepository, userPreferencesService)
-        every { api.userLibraryApi } returns userLibraryApi
-        coEvery { userLibraryApi.getItem(itemId) } returns successResponse(movie(itemId))
+        every { api.libraryApi } returns libraryApi
+        coEvery { libraryApi.getItem(itemId) } returns successResponse(movie(itemId))
     }
 
     private fun setupPreferences(block: AppPreferences.Builder.() -> Unit) {
@@ -254,7 +255,7 @@ class IntentServiceTest {
 
             assertEquals(itemId, first.itemId)
 
-            coVerify { userLibraryApi.getItem(itemId) }
+            coVerify { libraryApi.getItem(itemId) }
         }
 
     @Test
@@ -273,7 +274,7 @@ class IntentServiceTest {
             assertEquals(0, destinations.size)
             assertTrue(result.addHomeToBackStack)
 
-            coVerify(exactly = 0) { userLibraryApi.getItem(itemId) }
+            coVerify(exactly = 0) { libraryApi.getItem(itemId) }
         }
 
     @Test
@@ -308,7 +309,7 @@ class IntentServiceTest {
 
             coVerify(exactly = 0) { serverRepository.tryChangeUser(serverId, userId) }
             coVerify { serverRepository.tryChangeUser(newServerId, newUserId) }
-            coVerify(exactly = 0) { userLibraryApi.getItem(itemId) }
+            coVerify(exactly = 0) { libraryApi.getItem(itemId) }
         }
 
     @Test
@@ -348,7 +349,7 @@ class IntentServiceTest {
 
             coVerify(exactly = 0) { serverRepository.tryChangeUser(serverId, userId) }
             coVerify { serverRepository.tryChangeUser(newServerId, newUserId) }
-            coVerify { userLibraryApi.getItem(itemId) }
+            coVerify { libraryApi.getItem(itemId) }
         }
 
     @Test
@@ -359,6 +360,28 @@ class IntentServiceTest {
             val intent =
                 Intent().apply {
                     action = Intent.ACTION_SEARCH
+                }
+            val result = intentService.parseIntent(intent)
+            assertIs<IntentResult.Target>(result)
+
+            val destinations = result.destinations
+            assertEquals(1, destinations.size)
+            assertTrue(result.addHomeToBackStack)
+            val first = destinations.first()
+            assertIs<Destination.Search>(first)
+
+            assertEquals("", first.query)
+        }
+
+    @Test
+    fun `Test parseIntent with search data URL`() =
+        runTest {
+            setupAutoSignInUnprotected()
+
+            val intent =
+                Intent().apply {
+                    action = Intent.ACTION_VIEW
+                    data = "wholphin://search".toUri()
                 }
             val result = intentService.parseIntent(intent)
             assertIs<IntentResult.Target>(result)
@@ -432,7 +455,7 @@ class IntentServiceTest {
             assertEquals(itemId, first.itemId)
             assertEquals(itemId, second.itemId)
 
-            coVerify { userLibraryApi.getItem(itemId) }
+            coVerify { libraryApi.getItem(itemId) }
         }
 
     @Test
@@ -465,6 +488,60 @@ class IntentServiceTest {
             assertEquals(shuffle, second.shuffle)
             assertEquals(position, second.positionMs)
 
-            coVerify { userLibraryApi.getItem(itemId) }
+            coVerify { libraryApi.getItem(itemId) }
+        }
+
+    @Test
+    fun `Test parseIntent with play using URL data and view action`() =
+        runTest {
+            setupAutoSignInUnprotected()
+
+            val intent =
+                Intent().apply {
+                    action = Intent.ACTION_VIEW
+                    data = "wholphin://play?itemId=$itemId".toUri()
+                }
+            val result = intentService.parseIntent(intent)
+            assertIs<IntentResult.Target>(result)
+
+            val destinations = result.destinations
+            assertEquals(2, destinations.size)
+            assertTrue(result.addHomeToBackStack)
+            val first = destinations.first()
+            val second = destinations[1]
+            assertIs<Destination.MediaItem>(first)
+            assertIs<Destination.Playback>(second)
+
+            assertEquals(itemId, first.itemId)
+            assertEquals(itemId, second.itemId)
+
+            coVerify { libraryApi.getItem(itemId) }
+        }
+
+    @Test
+    fun `Test parseIntent with play using URL data and play action`() =
+        runTest {
+            setupAutoSignInUnprotected()
+
+            val intent =
+                Intent().apply {
+                    action = IntentService.ACTION_PLAYBACK
+                    data = "wholphin://play?itemId=$itemId".toUri()
+                }
+            val result = intentService.parseIntent(intent)
+            assertIs<IntentResult.Target>(result)
+
+            val destinations = result.destinations
+            assertEquals(2, destinations.size)
+            assertTrue(result.addHomeToBackStack)
+            val first = destinations.first()
+            val second = destinations[1]
+            assertIs<Destination.MediaItem>(first)
+            assertIs<Destination.Playback>(second)
+
+            assertEquals(itemId, first.itemId)
+            assertEquals(itemId, second.itemId)
+
+            coVerify { libraryApi.getItem(itemId) }
         }
 }

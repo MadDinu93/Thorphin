@@ -220,7 +220,7 @@
         <item quantity="two">בגיל שנתיים</item>
         <item quantity="other">בגיל %1$d</item>
     </plurals>
-    <string name="play_with_transcoding">נגן עם המרת קידוד</string>
+    <string name="play_with_transcoding">נגן עם המרת־קידוד</string>
     <string name="media_information">פרטי המדיה</string>
     <string name="show_clock">הצג שעון</string>
     <string name="aired_episode_order">סדר שידור הפרקים</string>
@@ -613,7 +613,7 @@
     <string name="skip_behavior">התנהגות דילוג</string>
     <string name="skip_behavior_summary">עבור פתיחים, כתוביות סיום וכו\'</string>
     <string name="play_with">נגן עם</string>
-    <string name="transcoding">המרת קידוד</string>
+    <string name="transcoding">המרת־קידוד</string>
     <string name="nal">NAL</string>
     <string name="avc">AVC</string>
     <string name="sdr">SDR</string>
@@ -738,4 +738,49 @@
     <string name="season_episode_number_padded_range">עונה %1$02d פרקים %2$02d-%3$02d</string>
     <string name="episode_number_short">פרק %1$d</string>
     <string name="season_number">עונה %1$d</string>
+    <string name="prefer_dovi_over_hdr10_plus">העדפת Dolby Vision על פני HDR10+</string>
+    <string name="prefer_dovi_over_hdr10_plus_summary">מחיקת מטא-נתונים של HDR10+ ממדיה מסוג Dolby Vision עבור טלוויזיות שמעדיפות לנגן HDR10+ במצב זה</string>
+    <string name="remove_from_playlist">מחיקה מרשימת־השמעה</string>
+    <string name="login_credentials_expired">פרטי ההתחברות פגו, נא להתחבר מחדש</string>
+    <string name="login_not_authorized">אינך מורשה לגשת לשרת בשלב זה</string>
+    <string name="max_resolution">רזולוציה מירבית לפני המרת־קידוד</string>
+    <string name="resolution_8k">8K</string>
+    <string name="resolution_4k">4K</string>
+    <string name="resolution_1080">1080</string>
+    <string name="resolution_720">720</string>
+    <string name="resolution_576">576</string>
+    <string name="resolution_480">480</string>
+    <string name="resolution_360">360</string>
+    <plurals name="episodes_count">
+        <item quantity="one">פרק %1$d</item>
+        <item quantity="two">%1$d פרקים</item>
+        <item quantity="other">%1$d פרקים</item>
+    </plurals>
+    <string name="top_rated">מובילים בדירוג</string>
+    <string name="hdr_formats">פורמטי־HDR</string>
+    <string name="hdr10_override">HDR10</string>
+    <string name="hdr10_plus_override">HDR10+</string>
+    <string name="dovi_profile_5">Dolby Vision פרופיל 5</string>
+    <string name="dovi_profile_7">Dolby Vision פרופיל 7</string>
+    <string name="dovi_profile_8">Dolby Vision פרופיל 8</string>
+    <string name="force_enable">הפעלה בכפייה</string>
+    <string name="force_disable">השבתה בכפייה</string>
+    <string name="convert_dovi_profile_7">המר Dolby Vision פרופיל 7 ל־8.1</string>
+    <string name="convert_dovi_profile_7_summary">כותב מחדש פרופיל 7 דו־שכבתי לפרופיל 8.1 חד־שכבתי לפני המפענח ומנגן אותו ישירות, עבור מכשירים שיש להם תמיכת פענוח של פרופיל 8 אך לא של פרופיל 7</string>
+    <string name="server_version_not_supported_future">גרסת השרת לא תיתמך בקרוב</string>
+    <string name="server_version_required">גרסת שרת נדרשת: %1$s</string>
+    <string name="chosen_by">נבחר ע\"י %1$s</string>
+    <string name="user">משתמש</string>
+    <string name="series">סדרה</string>
+    <string name="load_from_server_plugin">טעינת ברירת־המחדל מהשרת</string>
+    <string name="save_to_local">שמירה רק למכשיר זה</string>
+    <string name="home_settings_source_unset">ברירת־מחדל</string>
+    <string name="home_settings_source_local">ספציפי למכשיר</string>
+    <string name="home_settings_source_plugin">ברירת־מחדל של השרת</string>
+    <string name="home_settings_source_server_profile">פרופיל משתמש של השרת</string>
+    <string name="managed_by_server">מנוהל ע\"י השרת</string>
+    <string name="error">שגיאה</string>
+    <string name="dolby_vision_invalid">Dolby Vision לא תקין</string>
+    <string name="home_settings_source_web">לקוח־הדפדפן של המשתמש</string>
+    <string name="artist_source">מקור האמנים</string>
 </resources>

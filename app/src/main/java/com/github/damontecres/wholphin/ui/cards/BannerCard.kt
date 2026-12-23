@@ -36,6 +36,9 @@ import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.ui.AspectRatios
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.enableMarquee
+import com.github.damontecres.wholphin.ui.joinNotBlank
+import com.github.damontecres.wholphin.ui.util.LocalInterfaceCustomization
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 
 /**
@@ -49,6 +52,7 @@ fun BannerCard(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     cornerText: String? = null,
+    cornerTextAlt: String? = null,
     played: Boolean = false,
     favorite: Boolean = false,
     playPercent: Double = 0.0,
@@ -59,7 +63,9 @@ fun BannerCard(
     imageContentScale: ContentScale = ContentScale.FillBounds,
     useSeriesForPrimary: Boolean = true,
     trailer: (@Composable BoxScope.() -> Unit)? = null,
+    numberOfVersions: Int = 0,
 ) {
+    val prefs = LocalInterfaceCustomization.current
     val imageUrlService = LocalImageUrlService.current
     val density = LocalDensity.current
     val fillHeight =
@@ -94,6 +100,8 @@ fun BannerCard(
     // Stabilize callbacks to prevent AsyncImage from recomposing
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnLongClick by rememberUpdatedState(onLongClick)
+
+    val cardImageType = ItemCardImageType.from(item?.type)
 
     Card(
         modifier = modifier.size(cardHeight * aspectRatio, cardHeight),
@@ -135,13 +143,29 @@ fun BannerCard(
                             .align(Alignment.Center),
                 )
             }
+            val shownCornerText =
+                when {
+                    item?.type == BaseItemKind.EPISODE -> {
+                        listOf(cornerTextAlt.takeIf { prefs.seasonNum }, cornerText.takeIf { prefs.episodeNum }).joinNotBlank(" ")
+                    }
+
+                    // Such as the number of unwatched episodes
+                    prefs.unwatchedCount -> {
+                        cornerText
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
             CardTopOverlay(
                 item = item,
                 percent = playPercent,
                 played = played,
                 favorite = favorite,
-                cornerText = cornerText,
+                cornerText = shownCornerText,
                 showInfo = aspectRatio < 1f && trailer == null,
+                versions = numberOfVersions,
             )
             // Over the cover and its badges, it fades in once it plays
             trailer?.invoke(this)
@@ -158,6 +182,7 @@ fun BannerCardWithTitle(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     cornerText: String? = null,
+    cornerTextAlt: String? = null,
     played: Boolean = false,
     favorite: Boolean = false,
     playPercent: Double = 0.0,
@@ -168,6 +193,7 @@ fun BannerCardWithTitle(
     imageContentScale: ContentScale = ContentScale.FillBounds,
     useSeriesForPrimary: Boolean = item?.useSeriesForPrimary ?: true,
     trailer: (@Composable BoxScope.() -> Unit)? = null,
+    numberOfVersions: Int = 0,
 ) {
     val focused by interactionSource.collectIsFocusedAsState()
     val focusedAfterDelay by rememberFocusedAfterDelay(interactionSource)
@@ -184,6 +210,7 @@ fun BannerCardWithTitle(
             onLongClick = onLongClick,
             modifier = Modifier,
             cornerText = cornerText,
+            cornerTextAlt = cornerTextAlt,
             played = played,
             favorite = favorite,
             playPercent = playPercent,
@@ -194,6 +221,7 @@ fun BannerCardWithTitle(
             imageContentScale = imageContentScale,
             useSeriesForPrimary = useSeriesForPrimary,
             trailer = trailer,
+            numberOfVersions = numberOfVersions,
         )
         SlidingCardText(focused) {
             Text(

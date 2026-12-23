@@ -124,7 +124,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.userLibraryApi
+import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemFields
@@ -269,7 +269,7 @@ class AlternativeBrowseViewModel
             if (own.isNotEmpty() || seriesId == null) return own
             seriesGenres[seriesId]?.let { return it }
             return try {
-                val series = api.userLibraryApi.getItem(itemId = seriesId).content
+                val series = api.libraryApi.getItem(itemId = seriesId).content
                 val found: List<String> = series.genres.orEmpty().ifEmpty { series.genreItems.orEmpty().mapNotNull { it.name } }
                 seriesGenres[seriesId] = found
                 found

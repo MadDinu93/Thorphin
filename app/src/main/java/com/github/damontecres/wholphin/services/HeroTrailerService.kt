@@ -26,8 +26,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.userLibraryApi
-import org.jellyfin.sdk.api.client.extensions.videosApi
+import org.jellyfin.sdk.api.client.extensions.libraryApi
+import org.jellyfin.sdk.api.client.extensions.videoApi
 import org.jellyfin.sdk.model.api.BaseItemKind
 import timber.log.Timber
 import java.io.IOException
@@ -225,12 +225,12 @@ class HeroTrailerService
             val source =
                 try {
                     // Rows do not fetch the trailer fields, so get the full item
-                    val full = BaseItem(api.userLibraryApi.getItem(itemId = trailerItemId).content, false)
+                    val full = BaseItem(api.libraryApi.getItem(itemId = trailerItemId).content, false)
                     val local = trailerService.getLocalTrailers(full).firstOrNull() as? LocalTrailer
                     if (local != null) {
                         HeroTrailerSource.Local(
                             itemId = item.id,
-                            url = api.videosApi.getVideoStreamUrl(itemId = local.baseItem.id, static = true),
+                            url = api.videoApi.getVideoStreamUrl(itemId = local.baseItem.id, static = true),
                         )
                     } else {
                         val remoteUrls =
