@@ -154,6 +154,7 @@ fun TvTestContent(
             Feature("Dolby TrueHD", report.dolbyTrueHd)
             Feature("DTS", report.dts)
             Feature("DTS-HD", report.dtsHd)
+            Feature(stringResource(R.string.tv_test_dts_x), report.dtsX)
         }
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(8.dp),

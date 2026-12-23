@@ -28,6 +28,7 @@ class TvRecommendationsTest {
             dolbyTrueHd = true,
             dts = true,
             dtsHd = true,
+            dtsX = true,
         )
     private val nothing =
         TvReport(
@@ -45,6 +46,7 @@ class TvRecommendationsTest {
             dolbyTrueHd = false,
             dts = false,
             dtsHd = false,
+            dtsX = false,
         )
 
     private val badPrefs =

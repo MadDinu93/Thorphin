@@ -10,6 +10,7 @@ import androidx.annotation.OptIn
 import androidx.annotation.StringRes
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioCapabilities
 import com.github.damontecres.wholphin.R
@@ -45,6 +46,8 @@ data class TvReport(
     val dolbyTrueHd: Boolean,
     val dts: Boolean,
     val dtsHd: Boolean,
+    /** DTS:X profile 2, the sound streaming apps use for IMAX Enhanced. Says nothing about a certified picture mode. */
+    val dtsX: Boolean,
 ) {
     val surround: Boolean get() = dolbyDigital || dolbyDigitalPlus || dts
 }
@@ -135,6 +138,11 @@ private fun decoderDolbyVisionProfiles(): List<Int> =
             info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION).profileLevels.map { it.profile }
         }
 
+private fun hasDecoder(mimeType: String): Boolean =
+    MediaCodecList(MediaCodecList.REGULAR_CODECS)
+        .codecInfos
+        .any { info -> !info.isEncoder && info.supportedTypes.any { it.equals(mimeType, ignoreCase = true) } }
+
 /**
  * Asks the display, the decoders and the sound output what they support. Nothing is played.
  */
@@ -166,5 +174,6 @@ fun createTvReport(
         dolbyTrueHd = audio.supportsEncoding(C.ENCODING_DOLBY_TRUEHD),
         dts = audio.supportsEncoding(AudioFormat.ENCODING_DTS),
         dtsHd = audio.supportsEncoding(AudioFormat.ENCODING_DTS_HD),
+        dtsX = audio.supportsEncoding(C.ENCODING_DTS_UHD_P2) || hasDecoder(MimeTypes.AUDIO_DTS_X),
     )
 }
