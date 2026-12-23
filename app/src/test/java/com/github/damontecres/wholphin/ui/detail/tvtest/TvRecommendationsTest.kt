@@ -19,6 +19,7 @@ class TvRecommendationsTest {
             hdr10 = true,
             hdr10Plus = true,
             dolbyVision = true,
+            dolbyVisionProfiles = listOf(5, 8),
             profile7Support = Profile7Support.CONVERTIBLE,
             av1 = true,
             dolbyDigital = true,
@@ -35,6 +36,7 @@ class TvRecommendationsTest {
             hdr10 = false,
             hdr10Plus = false,
             dolbyVision = false,
+            dolbyVisionProfiles = emptyList(),
             profile7Support = Profile7Support.NO_DOLBY_VISION,
             av1 = false,
             dolbyDigital = false,
@@ -56,6 +58,13 @@ class TvRecommendationsTest {
                 downmixStereo = true
                 ac3Supported = false
             }.updateExperimentalPreferences { convertDolbyVisionProfile7 = false }
+
+    @Test
+    fun namesTheProfilesByTheirNumbers() {
+        // The decoders of a Philips TA5: dvhe.stn, dvhe.dtr, dvhe.st, dvav.se and dvav1.10, each also as a secure one
+        assertEquals(listOf(4, 5, 8, 9, 10), dolbyVisionProfiles(listOf(32, 32, 16, 16, 256, 256, 512, 512, 1024, 1024)))
+        assertEquals(listOf(7), dolbyVisionProfiles(listOf(0x80)))
+    }
 
     @Test
     fun recommendsWhatTheTvSupports() {

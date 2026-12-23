@@ -1244,4 +1244,6 @@
     <string name="sign_in_to">Sign in to %1$s</string>
     <string name="sign_in_trouble">Can\'t sign in?</string>
     <string name="sign_in_wrong">Wrong user name or password</string>
+    <string name="tv_test_dolby_vision_profiles">Profiles: %1$s</string>
+    <string name="tv_test_disc_dolby_vision_converted">Dolby Vision from 4K Blu-ray (profile 7, converted to 8.1)</string>
 </resources>

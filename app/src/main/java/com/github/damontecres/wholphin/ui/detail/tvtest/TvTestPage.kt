@@ -128,8 +128,22 @@ fun TvTestContent(
             Feature("HDR10", report.hdr10)
             Feature("HDR10+", report.hdr10Plus)
             Feature("Dolby Vision", report.dolbyVision)
+            if (report.dolbyVisionProfiles.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.tv_test_dolby_vision_profiles, report.dolbyVisionProfiles.joinToString(", ")),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(start = 28.dp, bottom = 2.dp),
+                )
+            }
             Feature(
-                stringResource(R.string.tv_test_disc_dolby_vision),
+                stringResource(
+                    if (report.profile7Support == Profile7Support.CONVERTIBLE) {
+                        R.string.tv_test_disc_dolby_vision_converted
+                    } else {
+                        R.string.tv_test_disc_dolby_vision
+                    },
+                ),
                 report.profile7Support == Profile7Support.NATIVE || report.profile7Support == Profile7Support.CONVERTIBLE,
             )
             Feature("AV1", report.av1)

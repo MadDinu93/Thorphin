@@ -968,4 +968,6 @@
     <string name="sign_in_to">Intră în cont pe %1$s</string>
     <string name="sign_in_trouble">Nu poți intra în cont?</string>
     <string name="sign_in_wrong">Nume de utilizator sau parolă greșită</string>
+    <string name="tv_test_dolby_vision_profiles">Profile: %1$s</string>
+    <string name="tv_test_disc_dolby_vision_converted">Dolby Vision de pe 4K Blu-ray (profil 7, convertit în 8.1)</string>
 </resources>

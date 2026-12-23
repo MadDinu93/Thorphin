@@ -3,6 +3,7 @@ package com.github.damontecres.wholphin.ui.detail.tvtest
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.media.AudioFormat
+import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.view.Display
 import androidx.annotation.OptIn
@@ -34,6 +35,8 @@ data class TvReport(
     val hdr10: Boolean,
     val hdr10Plus: Boolean,
     val dolbyVision: Boolean,
+    /** The profile numbers its decoders list, empty without Dolby Vision */
+    val dolbyVisionProfiles: List<Int>,
     val profile7Support: Profile7Support,
     val av1: Boolean,
     val dolbyDigital: Boolean,
@@ -113,6 +116,26 @@ fun recommendationsFor(
     }
 
 /**
+ * The numbers people know the profiles by. Android has one bit for each, in the order of the numbers: 0x20
+ * (`DolbyVisionProfileDvheStn`) is profile 5 and 0x100 (`DolbyVisionProfileDvheSt`) is profile 8.
+ */
+internal fun dolbyVisionProfiles(constants: Collection<Int>): List<Int> =
+    constants
+        .filter { it > 0 }
+        .map { it.countTrailingZeroBits() }
+        .distinct()
+        .sorted()
+
+private fun decoderDolbyVisionProfiles(): List<Int> =
+    MediaCodecList(MediaCodecList.REGULAR_CODECS)
+        .codecInfos
+        .filter { info ->
+            !info.isEncoder && info.supportedTypes.any { it.equals(MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION, ignoreCase = true) }
+        }.flatMap { info ->
+            info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION).profileLevels.map { it.profile }
+        }
+
+/**
  * Asks the display, the decoders and the sound output what they support. Nothing is played.
  */
 @OptIn(UnstableApi::class)
@@ -133,6 +156,8 @@ fun createTvReport(
         hdr10 = (hdr10Plus || Display.HdrCapabilities.HDR_TYPE_HDR10 in hdrTypes) && mediaTest.supportsHevcHDR10(),
         hdr10Plus = hdr10Plus && mediaTest.supportsHevcHDR10Plus(),
         dolbyVision = profile7Support != Profile7Support.NO_DOLBY_VISION,
+        dolbyVisionProfiles =
+            if (profile7Support == Profile7Support.NO_DOLBY_VISION) emptyList() else dolbyVisionProfiles(decoderDolbyVisionProfiles()),
         profile7Support = profile7Support,
         av1 = mediaTest.supportsAV1(),
         dolbyDigital = audio.supportsEncoding(C.ENCODING_AC3),
