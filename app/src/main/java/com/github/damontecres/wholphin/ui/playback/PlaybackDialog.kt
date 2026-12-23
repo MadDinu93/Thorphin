@@ -45,6 +45,9 @@ import com.github.damontecres.wholphin.data.model.TrackIndex
 import com.github.damontecres.wholphin.preferences.AppPreference
 import com.github.damontecres.wholphin.ui.AppColors
 import com.github.damontecres.wholphin.ui.components.SelectedLeadingContent
+import com.github.damontecres.wholphin.ui.components.breakableAfterDots
+import com.github.damontecres.wholphin.ui.components.versionDetails
+import com.github.damontecres.wholphin.ui.components.versionTitle
 import com.github.damontecres.wholphin.ui.formatBitrate
 import com.github.damontecres.wholphin.ui.formatMaxBitrate
 import com.github.damontecres.wholphin.ui.indexOfFirstOrNull
@@ -274,9 +277,10 @@ fun PlaybackDialog(
                         source.id?.let { id ->
                             BottomDialogItem(
                                 data = id,
-                                headline = source.versionTitle,
+                                headline = source.versionTitle.breakableAfterDots(),
                                 supporting =
                                     buildList {
+                                        source.versionDetails?.let(::add)
                                         source.mediaStreams
                                             ?.firstOrNull { it.type == MediaStreamType.VIDEO }
                                             ?.displayTitle
@@ -352,9 +356,6 @@ fun PlaybackDialog(
         }
     }
 }
-
-internal val MediaSourceInfo.versionTitle: String
-    get() = name ?: path ?: id ?: ""
 
 @Composable
 fun SubtitleChoiceBottomDialog(

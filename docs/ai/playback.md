@@ -44,7 +44,9 @@ Changing how the playback request is built requires keeping step 1's request ide
 ## Choose version while playing *(fork)*
 
 `PlaybackDialogType.VERSION` in `PlaybackDialog.kt` lists `mediaSources`; `PlaybackAction.ChangeVersion` →
-`PlaybackViewModel.changeMediaSource(sourceId)`.
+`PlaybackViewModel.changeMediaSource(sourceId)`. All version lists take their texts from `W/ui/components/VersionText.kt`:
+the title is the file name, which Remux sends as `/remux/<id>/<file name>` in `path`, and the many short lines an add-on
+puts in `name` are joined into one. The details page uses the wide `DialogPopup`.
 
 ## When playback fails *(fork)*
 

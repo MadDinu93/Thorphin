@@ -293,6 +293,7 @@ fun ContextMenu(
                 dismissOnClick = true,
                 waitToLoad = params.fromLongClick,
                 elevation = 3.dp,
+                wide = params.wide,
             )
         }
     }

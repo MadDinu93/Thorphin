@@ -13,12 +13,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -30,7 +33,10 @@ import com.github.damontecres.wholphin.preferences.HomeScreenStyle
 import com.github.damontecres.wholphin.services.ImageUrlService
 import com.github.damontecres.wholphin.services.NavDrawerItemState
 import com.github.damontecres.wholphin.test.TestActivity
+import com.github.damontecres.wholphin.ui.components.DialogPopup
 import com.github.damontecres.wholphin.ui.components.ExpandablePlayButtons
+import com.github.damontecres.wholphin.ui.components.breakableAfterDots
+import com.github.damontecres.wholphin.ui.components.chooseVersionParams
 import com.github.damontecres.wholphin.ui.data.RowColumn
 import com.github.damontecres.wholphin.ui.main.HomePageContent
 import com.github.damontecres.wholphin.ui.main.settings.Library
@@ -59,6 +65,7 @@ import io.mockk.verify
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
+import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaType
 import org.junit.After
 import org.junit.Before
@@ -131,11 +138,14 @@ class SimpleModeUiTest {
         }
 
     /** Pictures of the screens, only with SHOTS set to a folder */
-    private fun save(name: String) {
+    private fun save(
+        name: String,
+        matcher: SemanticsMatcher = isRoot(),
+    ) {
         val folder = System.getenv("SHOTS") ?: return
         File(folder, "$name.png").outputStream().use {
             rule
-                .onRoot()
+                .onNode(matcher)
                 .captureToImage()
                 .asAndroidBitmap()
                 .compress(Bitmap.CompressFormat.PNG, 100, it)
@@ -158,6 +168,33 @@ class SimpleModeUiTest {
         ),
         false,
     )
+
+    @Test
+    fun versionsShowTheWholeFileName() {
+        val sources =
+            List(6) { index ->
+                val id = UUID.randomUUID().toString()
+                mockk<MediaSourceInfo>(relaxed = true) {
+                    every { this@mockk.id } returns id
+                    every { path } returns
+                        "/remux/$id/Doctor.Strange.in.the.Multiverse.of.Madness.2022.IMAX.2160p.DSNP.WEB-DL.DTS-X.DV.HDR.H.265-GROUP$index"
+                    every { name } returns
+                        "4K  \u26A1\n\u2329Web\u232A\nDoctor Strange\u2026 (2022)\nHEVC  HDR10\nDD+ \u00B7 TrueHD 7.1 \u00B7 5.1\n" +
+                        "17 GB \u00B7 17.9 Mbps \u00B7 14h\n[TB] ComeTorz \u00B7 WGZ\nEN \u00B7 SUB"
+                    every { mediaStreams } returns null
+                    every { bitrate } returns 17_940_000
+                    every { runTimeTicks } returns 127.minutes.inWholeMilliseconds * 10_000
+                }
+            }
+        show {
+            DialogPopup(
+                params = chooseVersionParams(LocalResources.current, sources, null) {},
+                onDismissRequest = {},
+            )
+        }
+        rule.onNodeWithText("H.265-GROUP0".breakableAfterDots(), substring = true, useUnmergedTree = true).assertIsDisplayed()
+        save("versions", isDialog())
+    }
 
     @Test
     fun homeHasTheHeroWithWordsAndMarksWhatIsNew() {

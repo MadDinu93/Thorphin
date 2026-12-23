@@ -28,7 +28,9 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.ui.components.TextButton
+import com.github.damontecres.wholphin.ui.components.breakableAfterDots
 import com.github.damontecres.wholphin.ui.components.friendlyErrorMessage
+import com.github.damontecres.wholphin.ui.components.versionTitle
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.util.LoadingState
 import org.jellyfin.sdk.model.api.MediaSourceInfo
@@ -85,8 +87,8 @@ fun PlaybackErrorPage(
                                 .then(if (index == 0) Modifier.focusRequester(focusRequester) else Modifier),
                     ) {
                         Text(
-                            text = version.versionTitle,
-                            maxLines = 1,
+                            text = version.versionTitle.breakableAfterDots(),
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }

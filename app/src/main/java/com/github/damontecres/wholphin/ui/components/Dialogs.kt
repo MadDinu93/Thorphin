@@ -87,6 +87,8 @@ data class DialogParams(
     val fromLongClick: Boolean,
     val title: String,
     val items: List<DialogItemEntry>,
+    // Thorphin: uses most of the screen, for long texts such as file names
+    val wide: Boolean = false,
 )
 
 sealed interface DialogItemEntry
@@ -212,6 +214,7 @@ fun DialogPopup(
     waitToLoad: Boolean = true,
     properties: DialogProperties = DialogProperties(),
     elevation: Dp = 1.dp,
+    wide: Boolean = false,
 ) {
     var waiting by remember { mutableStateOf(waitToLoad) }
     if (showDialog) {
@@ -229,7 +232,7 @@ fun DialogPopup(
         }
         Dialog(
             onDismissRequest = onDismissRequest,
-            properties = properties,
+            properties = if (wide) DialogProperties(usePlatformDefaultWidth = false) else properties,
         ) {
             val elevatedContainerColor =
                 MaterialTheme.colorScheme.surfaceColorAtElevation(elevation)
@@ -241,6 +244,7 @@ fun DialogPopup(
                 dismissOnClick = dismissOnClick,
                 modifier =
                     Modifier
+                        .then(if (wide) Modifier.width(840.dp).heightIn(max = 492.dp) else Modifier)
                         .onKeyEvent { event ->
                             val code = event.nativeKeyEvent.keyCode
                             if (event.nativeKeyEvent.action == KeyEvent.ACTION_UP &&
@@ -349,6 +353,7 @@ fun DialogPopup(
     dismissOnClick = dismissOnClick,
     properties = properties,
     elevation = elevation,
+    wide = params.wide,
 )
 
 /**
@@ -601,15 +606,16 @@ fun chooseVersionParams(
     DialogParams(
         fromLongClick = false,
         title = resources.getString(R.string.choose_stream, resources.getString(R.string.version)),
+        wide = true,
         items =
             sources.filter { it.id.isNotNullOrBlank() }.mapIndexed { index, source ->
                 val uuid = source.id?.toUUIDOrNull()
                 val videoStream =
                     source.mediaStreams?.firstOrNull { it.type == MediaStreamType.VIDEO }
-                val title = source.name ?: source.path ?: source.id ?: ""
                 DialogItem(
                     headlineContent = {
-                        Text(text = title)
+                        // Thorphin: the complete file name, with what the add-on says about it below
+                        Text(text = remember { source.versionTitle.breakableAfterDots() })
                     },
                     leadingContent = {
                         SelectedLeadingContent(uuid != null && uuid == chosenSourceId)
@@ -622,7 +628,10 @@ fun chooseVersionParams(
                                     source.bitrate?.let(::formatBitrate)?.let(::add)
                                 }.joinToString(", ")
                             }
-                        Text(text)
+                        Column {
+                            source.versionDetails?.let { Text(it) }
+                            Text(text)
+                        }
                     },
                     trailingContent = {
                         val runtime =
