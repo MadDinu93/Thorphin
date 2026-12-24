@@ -54,6 +54,10 @@ Each `NavEntry` content key includes server and user IDs, so switching user rebu
   data from `HomeDataService` / `LatestNextUpService`.
 - *(fork)* Optional hero (`show_home_hero`, on by default for fresh installs): details of the focused item above the
   rows; `RecommendedContent.kt` has the same hero logic for library recommendation pages.
+- *(fork)* Backdrop loading (`BackdropService`): 150 ms after focus rests the image loads into the memory cache and is
+  shown (400 ms fade), the dynamic colors follow without holding it back. On the home page `prefetchBackdrops` then loads
+  those of the neighbors (`neighborsOf`: next two and previous in the row, first of the row below). Remux fetches remote
+  artwork again for every request, so an image not in the app's cache costs a trip to TMDB.
 - *(fork)* Startup cache: `HomeViewModel.showCachedRows()` shows `HomeRowsCache` rows immediately (`cachedFor` user
   id in `HomeState`), then `loadHomeRows` replaces rows one by one as each request completes (select loop) and saves
   the cache. An "Updating..." indicator shows while cached rows are displayed. Rows are shown as soon as the first

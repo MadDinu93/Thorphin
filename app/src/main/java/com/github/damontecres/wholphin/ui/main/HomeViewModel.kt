@@ -9,12 +9,12 @@ import com.github.damontecres.wholphin.data.model.HomeRowConfig
 import com.github.damontecres.wholphin.data.model.ServerUserConfig
 import com.github.damontecres.wholphin.preferences.AppPreferences
 import com.github.damontecres.wholphin.services.BackdropService
-import com.github.damontecres.wholphin.services.HeroTrailerService
 import com.github.damontecres.wholphin.services.DatePlayedService
 import com.github.damontecres.wholphin.services.FavoriteWatchManager
+import com.github.damontecres.wholphin.services.HeroTrailerService
 import com.github.damontecres.wholphin.services.HomeDataService
-import com.github.damontecres.wholphin.services.HomeRowsCache
 import com.github.damontecres.wholphin.services.HomePageResolvedSettings
+import com.github.damontecres.wholphin.services.HomeRowsCache
 import com.github.damontecres.wholphin.services.HomeSettingsService
 import com.github.damontecres.wholphin.services.LatestNextUpService
 import com.github.damontecres.wholphin.services.MediaManagementService
@@ -364,6 +364,14 @@ class HomeViewModel
             viewModelScope.launchIO {
                 backdropService.submit(item)
             }
+        }
+
+        private var prefetchJob: Job? = null
+
+        /** Thorphin: loads the backdrops of the items next to the focused one, instead of those asked for before */
+        fun prefetchBackdrops(items: List<BaseItem>) {
+            prefetchJob?.cancel()
+            prefetchJob = viewModelScope.launchIO { backdropService.prefetch(items) }
         }
 
         fun clearBackdrop() {

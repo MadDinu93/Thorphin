@@ -51,7 +51,7 @@ fun Backdrop(
     modifier: Modifier = Modifier,
     enableTopScrim: Boolean = true,
     useExistingImageAsPlaceholder: Boolean = false,
-    crossfadeDuration: Duration = 800.milliseconds,
+    crossfadeDuration: Duration = 400.milliseconds,
     hideImage: Boolean = false,
 ) {
     val backdrop by viewModel.backdropService.backdropFlow.collectAsStateWithLifecycle()
@@ -78,7 +78,7 @@ fun Backdrop(
     modifier: Modifier = Modifier,
     enableTopScrim: Boolean = true,
     useExistingImageAsPlaceholder: Boolean = false,
-    crossfadeDuration: Duration = 800.milliseconds,
+    crossfadeDuration: Duration = 400.milliseconds,
     hideImage: Boolean = false,
 ) {
     // e.g. while a hero trailer plays in its place, otherwise it shows through the trailer's faded edges

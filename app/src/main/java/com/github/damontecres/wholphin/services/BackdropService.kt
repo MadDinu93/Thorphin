@@ -31,6 +31,7 @@ import org.jellyfin.sdk.model.api.ImageType
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.measureTime
 
 /**
  * Stores state for the backdrop of the app shown on non-full screen pages
@@ -51,6 +52,9 @@ class BackdropService
         /** The backdrop takes up 70% of the screen width */
         private val backdropWidth = (context.resources.displayMetrics.widthPixels * .7f).toInt()
 
+        /** The size it is drawn at, so an image loaded ahead is found in the memory cache */
+        private val backdropHeight = (context.resources.displayMetrics.heightPixels * .7f).toInt()
+
         private val _backdropFlow = MutableStateFlow<BackdropResult>(BackdropResult.NONE)
         val backdropFlow = _backdropFlow
 
@@ -59,15 +63,43 @@ class BackdropService
          */
         suspend fun submit(item: BaseItem) =
             withContext(WholphinDispatchers.IO) {
-                val imageUrl =
-                    if (item.type == BaseItemKind.GENRE) {
-                        item.imageUrlOverride
-                    } else {
-                        // Sized for where it is drawn, the originals are often 4K
-                        imageUrlService.getItemImageUrl(item, ImageType.BACKDROP, fillWidth = backdropWidth)
-                    }
-                submit(item.id.toString(), imageUrl)
+                submit(item.id.toString(), backdropUrl(item))
             }
+
+        private fun backdropUrl(item: BaseItem): String? =
+            if (item.type == BaseItemKind.GENRE) {
+                item.imageUrlOverride
+            } else {
+                // Sized for where it is drawn, the originals are often 4K
+                imageUrlService.getItemImageUrl(item, ImageType.BACKDROP, fillWidth = backdropWidth)
+            }
+
+        /**
+         * Thorphin: loads the backdrops of [items], the ones focus may move to next, so they show without waiting for
+         * the server. One at a time, to leave the connection to the images on screen. Stops when cancelled.
+         */
+        suspend fun prefetch(items: List<BaseItem>) =
+            withContext(WholphinDispatchers.IO) {
+                if (backdropStyle() == BackdropStyle.BACKDROP_NONE) return@withContext
+                items.mapNotNull(::backdropUrl).distinct().forEach { loadImage(it) }
+            }
+
+        private suspend fun backdropStyle(): BackdropStyle? =
+            preferences.data
+                .firstOrNull()
+                ?.interfacePreferences
+                ?.backdropStyle
+
+        /** Loads the image into the memory cache at the size it is drawn at */
+        private suspend fun loadImage(imageUrl: String) {
+            context.imageLoader.execute(
+                ImageRequest
+                    .Builder(context)
+                    .data(imageUrl)
+                    .size(backdropWidth, backdropHeight)
+                    .build(),
+            )
+        }
 
         /**
          * Update the backdrop to use the specified discovered item
@@ -91,7 +123,7 @@ class BackdropService
                         imageUrl = null,
                     )
                 }
-                extractColors(itemId, imageUrl)
+                showImage(itemId, imageUrl)
             }
         }
 
@@ -104,20 +136,26 @@ class BackdropService
             }
         }
 
-        private suspend fun extractColors(
+        private suspend fun showImage(
             itemId: String,
             imageUrl: String?,
         ) {
-            delay(500)
+            delay(SETTLE_DELAY)
             if (_backdropFlow.value.itemId != itemId) {
                 // Focus already moved on, skip loading an image no one will see
                 return
             }
-            val backdropStyle =
-                preferences.data
-                    .firstOrNull()
-                    ?.interfacePreferences
-                    ?.backdropStyle
+            val backdropStyle = backdropStyle()
+            if (!imageUrl.isNullOrBlank() && backdropStyle != BackdropStyle.BACKDROP_NONE) {
+                val elapsed = measureTime { loadImage(imageUrl) }
+                Timber.v("Backdrop for %s loaded in %s", itemId, elapsed)
+            }
+            // Thorphin: the image does not wait for the colors, which follow from the same, now cached, image
+            _backdropFlow.update {
+                if (it.itemId == itemId) it.copy(imageUrl = imageUrl) else it
+            }
+            if (_backdropFlow.value.itemId != itemId) return
+
             val dynamicEnabled =
                 backdropStyle == BackdropStyle.BACKDROP_DYNAMIC_COLOR ||
                     backdropStyle == BackdropStyle.UNRECOGNIZED
@@ -255,6 +293,9 @@ class BackdropService
 
         companion object {
             private const val PALETTE_IMAGE_SIZE = 256
+
+            /** How long an item stays focused before its backdrop loads, so scrolling past does not load them all */
+            private const val SETTLE_DELAY = 150L
         }
     }
 

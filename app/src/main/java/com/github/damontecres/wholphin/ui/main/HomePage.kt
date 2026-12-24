@@ -277,6 +277,7 @@ fun HomePage(
                         showingCached = showingCached,
                         showClock = preferences.appPreferences.interfacePreferences.showClock,
                         onUpdateBackdrop = viewModel::updateBackdrop,
+                        onPrefetchBackdrops = viewModel::prefetchBackdrops,
                         showLogo = preferences.appPreferences.interfacePreferences.showLogos,
                         showViewMore = true,
                         onClickViewMore = onClickViewMore,
@@ -347,6 +348,7 @@ fun HomePageContent(
     onTrailerItemChanged: ((BaseItem?) -> Unit)? = null,
     cardTrailers: CardTrailers? = null,
     onClickDetails: (BaseItem) -> Unit = {},
+    onPrefetchBackdrops: ((List<BaseItem>) -> Unit)? = null,
     headerComposable: @Composable (focusedItem: BaseItem?) -> Unit = { focusedItem ->
         if (LocalLiquidStyle.current?.isSimple == true) {
             // Thorphin: the Simple mode
@@ -435,6 +437,14 @@ fun HomePageContent(
     if (showHero) {
         LaunchedEffect(onUpdateBackdrop, focusedItem) {
             focusedItem?.let { onUpdateBackdrop.invoke(it) }
+        }
+        // Thorphin: once focus rests, the images it may move to next
+        if (onPrefetchBackdrops != null) {
+            val currentOnPrefetchBackdrops by rememberUpdatedState(onPrefetchBackdrops)
+            LaunchedEffect(homeRows, position) {
+                delay(PREFETCH_DELAY)
+                currentOnPrefetchBackdrops(neighborsOf(homeRows, position))
+            }
         }
     }
     // The trailer plays behind the hero or in the focused card, then the theme music
@@ -843,6 +853,30 @@ fun HomePageHeader(
 
 /** Height of the [HomePageHeader] when shown below the top navigation bar */
 private val HeroHeight = 200.dp
+
+/** Longer than it takes the focused item's own image to start loading */
+private const val PREFETCH_DELAY = 400L
+
+/** Thorphin: the items focus can move to next: along the row, mostly forward, and the start of the row below */
+internal fun neighborsOf(
+    homeRows: List<HomeRowLoadingState>,
+    position: RowColumn,
+): List<BaseItem> {
+    fun itemAt(
+        row: Int,
+        column: Int,
+    ) = (homeRows.getOrNull(row) as? HomeRowLoadingState.Success)?.items?.getOrNull(column)
+
+    if (itemAt(position.row, position.column) == null) return emptyList()
+    val nextRow =
+        homeRows.indices.firstOrNull { it > position.row && itemAt(it, 0) != null }
+    return listOfNotNull(
+        itemAt(position.row, position.column + 1),
+        nextRow?.let { itemAt(it, 0) },
+        itemAt(position.row, position.column + 2),
+        itemAt(position.row, position.column - 1),
+    )
+}
 
 @Composable
 fun HomePageCardContent(
